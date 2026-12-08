@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Jamal Voice Studio — استوديو جمال للصوت",
+  "short_name": "Jamal Voice",
+  "description": "Sudanese Arabic AI voice studio with Khartoum dialect direction, two-voice dialogue and podcast-ready export.",
+  "lang": "ar",
+  "dir": "auto",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#0B0D11",
+  "theme_color": "#0B0D11",
+  "categories": ["productivity", "music", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
