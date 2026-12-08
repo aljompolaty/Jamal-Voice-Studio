@@ -1,12 +1,15 @@
-import { AUDIO_CUE_TAGS } from '../utils/dialectEngine';
+import { AUDIO_CUE_TAGS, type DialectRule } from '../utils/dialectEngine';
 import type { Translations } from '../utils/i18n';
+import { DialectRulesEditor } from './DialectRulesEditor';
 
 interface DialectRulesViewProps {
   onLoadExample: (script: string) => void;
+  rules: DialectRule[];
+  onRulesChange: (next: DialectRule[]) => void;
   t: Translations;
 }
 
-export function DialectRulesView({ onLoadExample, t }: DialectRulesViewProps) {
+export function DialectRulesView({ onLoadExample, rules, onRulesChange, t }: DialectRulesViewProps) {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="border-b border-white/10 pb-4">
@@ -15,6 +18,8 @@ export function DialectRulesView({ onLoadExample, t }: DialectRulesViewProps) {
         </h1>
         <p className="mt-1 text-sm text-slate-400">{t.rules.subtitle}</p>
       </div>
+
+      <DialectRulesEditor rules={rules} onChange={onRulesChange} t={t} />
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* Rule 01: Base Studio Quality */}

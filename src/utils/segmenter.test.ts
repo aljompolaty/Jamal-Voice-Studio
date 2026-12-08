@@ -43,3 +43,21 @@ test('hashKey is stable and distinguishes inputs', () => {
   assert.equal(hashKey('abc'), hashKey('abc'));
   assert.notEqual(hashKey('abc'), hashKey('abd'));
 });
+
+test('dialogue split keeps one labelled line per turn', () => {
+  const text = 'جمال: أهلاً يا سارة.\nسارة: أهلاً بيك.\n\nجمال: سؤال تاني.';
+  const segs = splitScript(text, 900, { dialogue: true });
+  assert.equal(segs.length, 2);
+  assert.equal(segs[0].text, 'جمال: أهلاً يا سارة.\nسارة: أهلاً بيك.');
+  assert.equal(segs[1].paragraphStart, true);
+});
+
+test('dialogue split repeats the speaker on long turns and unlabelled paragraphs', () => {
+  const long = 'جملة طويلة شوية هنا. '.repeat(20).trim();
+  const segs = splitScript(`سارة: ${long}\n\nوكمان كلام بعد الفقرة.`, 120, { dialogue: true });
+  assert.ok(segs.length > 2);
+  for (const seg of segs) {
+    for (const line of seg.text.split('\n')) assert.ok(line.startsWith('سارة: '), line);
+    assert.ok(seg.text.length <= 120);
+  }
+});

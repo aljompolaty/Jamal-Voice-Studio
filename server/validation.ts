@@ -6,6 +6,7 @@ import {
   PERSONA_PRESETS,
   TTS_MODEL_IDS,
   VOICE_NAMES,
+  sanitizeDialectRules,
   type StudioSettings,
 } from '../src/utils/dialectEngine.ts';
 import {
@@ -41,5 +42,18 @@ export function sanitizeSettings(raw: unknown): StudioSettings {
     naturalFillers: pickBool(s.naturalFillers, d.naturalFillers),
     colloquialNumbers: pickBool(s.colloquialNumbers, d.colloquialNumbers),
     lexicon: sanitizeLexicon(s.lexicon),
+    dialogueMode: pickBool(s.dialogueMode, d.dialogueMode),
+    secondVoiceName: pick(VOICE_NAMES, s.secondVoiceName, d.secondVoiceName),
+    dialectRules: sanitizeDialectRules(s.dialectRules),
   };
+}
+
+/** Up to two short speaker names, used to keep voices consistent across segments. */
+export function sanitizeSpeakerOrder(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const names = raw
+    .filter((n): n is string => typeof n === 'string')
+    .map((n) => n.trim().slice(0, 24))
+    .filter(Boolean);
+  return names.length ? [...new Set(names)].slice(0, 2) : undefined;
 }

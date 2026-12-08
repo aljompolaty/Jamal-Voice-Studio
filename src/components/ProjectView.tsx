@@ -2,11 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Layers, Loader2, Play, RefreshCw, Square, Clock } from 'lucide-react';
 import {
   analyzeScriptForStudio,
+  MAX_DIALOGUE_SPEAKERS,
+  dialogueSpeakers,
   formatTimecode,
+  matchDialectRules,
+  parseDialogue,
   type SavedTake,
   type StudioSettings,
 } from '../utils/dialectEngine';
 import type { Translations } from '../utils/i18n';
+import { KhartoumConvert } from './KhartoumConvert';
 import { joinSegments } from '../utils/projectJoin';
 import { MAX_PROJECT_CHARS, hashKey, splitScript, type ScriptSegment } from '../utils/segmenter';
 import {
@@ -41,10 +46,14 @@ function loadProjectText(): string {
 }
 
 /** Audio depends on the text and every setting that shapes the prompt. */
-function segmentKey(text: string, settings: StudioSettings): string {
+function segmentKey(text: string, settings: StudioSettings, speakerOrder: string[]): string {
   const lexicon = settings.lexicon
     .filter((l) => l.enabled)
     .map((l) => [l.source, l.pronunciation]);
+  const rules =
+    settings.dialect === 'msa-standard'
+      ? []
+      : matchDialectRules(text, settings.dialectRules).map((r) => [r.word, r.kind, r.guidance]);
   return hashKey(
     JSON.stringify([
       text,
@@ -58,6 +67,10 @@ function segmentKey(text: string, settings: StudioSettings): string {
       settings.naturalFillers,
       settings.colloquialNumbers,
       lexicon,
+      // Only the rules this segment uses, so editing others keeps its audio.
+      ...(rules.length ? [rules] : []),
+      // Only dialogue projects add these, so single-voice audio stays cached.
+      ...(settings.dialogueMode ? ['dialogue', settings.secondVoiceName, speakerOrder] : []),
     ])
   );
 }
@@ -98,10 +111,19 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
   const playerRef = useRef<HTMLAudioElement | null>(null);
 
   const tooLong = text.length > MAX_PROJECT_CHARS;
-  const segments = useMemo(() => (tooLong ? [] : splitScript(text)), [text, tooLong]);
+  const dialogue = settings.dialogueMode;
+  const segments = useMemo(
+    () => (tooLong ? [] : splitScript(text, undefined, { dialogue })),
+    [text, tooLong, dialogue]
+  );
+  // Voices follow the order speakers appear in the whole project, not per segment.
+  const speakerOrder = useMemo(
+    () => (dialogue ? dialogueSpeakers(parseDialogue(text)) : []),
+    [text, dialogue]
+  );
   const keyed = useMemo(
-    () => segments.map((seg) => ({ seg, key: segmentKey(seg.text, settings) })),
-    [segments, settings]
+    () => segments.map((seg) => ({ seg, key: segmentKey(seg.text, settings, speakerOrder) })),
+    [segments, settings, speakerOrder]
   );
   const keysSignature = keyed.map((k) => k.key).join('|');
 
@@ -155,7 +177,7 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         setSegStatus(key, { state: 'generating' });
         try {
-          const res = await requestSpeech(seg.text, settings, signal);
+          const res = await requestSpeech(seg.text, settings, signal, dialogue ? speakerOrder : undefined);
           const record: SegmentAudio = {
             key,
             audioBase64: res.audioBase64,
@@ -186,11 +208,21 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
       }
       return true;
     },
-    [settings, t]
+    [settings, t, dialogue, speakerOrder]
   );
 
   const run = async (targets: { seg: ScriptSegment; key: string }[]) => {
     if (running || targets.length === 0) return;
+    if (dialogue && (speakerOrder.length === 0 || speakerOrder.length > MAX_DIALOGUE_SPEAKERS)) {
+      setNotice({
+        ok: false,
+        text:
+          speakerOrder.length === 0
+            ? t.editor.noSpeakers
+            : t.editor.tooManySpeakers.replace('{count}', String(speakerOrder.length)),
+      });
+      return;
+    }
     const controller = new AbortController();
     abortRef.current = controller;
     setRunning(true);
@@ -252,7 +284,11 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
       // Let the "joining" state paint before the CPU-heavy work.
       await new Promise((r) => setTimeout(r, 30));
       const joined = joinSegments(
-        keyed.map(({ seg, key }) => ({ audioBase64: audio[key].audioBase64, paragraphStart: seg.paragraphStart }))
+        keyed.map(({ seg, key }) => ({
+          audioBase64: audio[key].audioBase64,
+          paragraphStart: seg.paragraphStart,
+          text: seg.text,
+        }))
       );
       const firstLine = text.trim().replace(/\s+/g, ' ').slice(0, 36);
       const take: SavedTake = {
@@ -269,6 +305,8 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
         audioBase64: joined.audioBase64,
         mimeType: 'audio/wav',
         createdAt: new Date().toISOString(),
+        dialogue: dialogue || undefined,
+        regions: joined.regions,
       };
       onTakeCreated(take);
       setNotice({
@@ -347,6 +385,8 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
           placeholder={t.project.placeholder}
           className="mt-3 w-full resize-y rounded-lg border border-white/10 bg-[#0B0D11] p-4 font-arabic text-base leading-relaxed text-slate-50 placeholder:text-slate-600 focus:border-amber-500 focus:outline-none"
         />
+
+        <KhartoumConvert text={text} onApply={setText} t={t} />
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs text-slate-400">

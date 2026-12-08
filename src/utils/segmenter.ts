@@ -5,6 +5,8 @@
  * as [وقفة 0.5ث] are never split.
  */
 
+import { parseDialogue, splitSpeakerLine } from './dialectEngine.ts';
+
 export const DEFAULT_SEGMENT_CHARS = 900;
 export const MAX_PROJECT_CHARS = 40000;
 
@@ -82,7 +84,53 @@ function splitParagraph(paragraph: string, max: number): string[] {
   return pack(pieces, max);
 }
 
-export function splitScript(text: string, maxChars = DEFAULT_SEGMENT_CHARS): ScriptSegment[] {
+/**
+ * Dialogue version: keeps one "Name: text" line per turn and packs whole turns
+ * into segments, so each segment still tells the TTS who is speaking. A turn
+ * longer than a segment is cut and its name repeated on every piece; a
+ * paragraph that starts without a name belongs to the previous speaker.
+ */
+function splitDialogue(text: string, maxChars: number): ScriptSegment[] {
+  const paragraphs = text.replace(/\r\n?/g, '\n').split(/\n\s*\n/);
+  const segments: ScriptSegment[] = [];
+  let lastSpeaker = '';
+  for (const raw of paragraphs) {
+    let paragraph = raw.trim();
+    if (!paragraph) continue;
+    const firstLine = paragraph.split('\n')[0];
+    if (!splitSpeakerLine(firstLine) && lastSpeaker) paragraph = `${lastSpeaker}: ${paragraph}`;
+    const lines: string[] = [];
+    for (const turn of parseDialogue(paragraph)) {
+      lastSpeaker = turn.speaker;
+      const label = `${turn.speaker}: `;
+      for (const piece of splitParagraph(turn.text, Math.max(80, maxChars - label.length))) {
+        lines.push(label + piece);
+      }
+    }
+    const chunks: string[] = [];
+    let current = '';
+    for (const line of lines) {
+      if (current && current.length + 1 + line.length > maxChars) {
+        chunks.push(current);
+        current = line;
+      } else {
+        current = current ? `${current}\n${line}` : line;
+      }
+    }
+    if (current) chunks.push(current);
+    chunks.forEach((chunk, i) => {
+      segments.push({ index: segments.length, text: chunk, paragraphStart: i === 0 });
+    });
+  }
+  return segments;
+}
+
+export function splitScript(
+  text: string,
+  maxChars = DEFAULT_SEGMENT_CHARS,
+  options: { dialogue?: boolean } = {}
+): ScriptSegment[] {
+  if (options.dialogue) return splitDialogue(text, maxChars);
   const paragraphs = text
     .replace(/\r\n?/g, '\n')
     .split(/\n\s*\n/)
