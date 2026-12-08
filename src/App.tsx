@@ -17,6 +17,8 @@ import {
   SAMPLE_SCRIPTS,
   analyzeScriptForStudio,
   dialogueSpeakers,
+  DEFAULT_VOICE_PROFILE,
+  DEFAULT_VOICE_PROFILE_VERSION,
   sanitizeDialectRules,
   parseDialogue,
   voiceForSpeaker,
@@ -51,14 +53,22 @@ function loadSavedScript(): string {
   }
 }
 
+const STORAGE_PROFILE_VERSION_KEY = 'jamal_voice_studio_voice_profile_version';
+
 function loadSavedSettings(): StudioSettings {
   try {
     const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<StudioSettings>;
+    // When the studio's main voice changes, saved settings adopt it once;
+    // the lexicon, dialect rules and later choices are kept.
+    const profileVersion = Number(localStorage.getItem(STORAGE_PROFILE_VERSION_KEY) ?? '1');
+    const profile = profileVersion < DEFAULT_VOICE_PROFILE_VERSION ? DEFAULT_VOICE_PROFILE : {};
+    localStorage.setItem(STORAGE_PROFILE_VERSION_KEY, String(DEFAULT_VOICE_PROFILE_VERSION));
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      ...profile,
       lexicon: Array.isArray(parsed.lexicon)
         ? parsed.lexicon
         : DEFAULT_SETTINGS.lexicon,

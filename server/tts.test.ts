@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { DEFAULT_SETTINGS, parseDialogue, dialogueSpeakers } from '../src/utils/dialectEngine.ts';
 import { TtsRequestError, buildTtsRequest } from './tts.ts';
 
-const dialogue = { ...DEFAULT_SETTINGS, dialogueMode: true, voiceName: 'Fenrir' as const, secondVoiceName: 'Kore' as const };
+/** These tests cover Khartoum dialect behaviour, so they set the dialect explicitly. */
+const KHARTOUM = { ...DEFAULT_SETTINGS, dialect: 'sudanese-khartoum' as const };
+
+const dialogue = { ...KHARTOUM, dialogueMode: true, voiceName: 'Fenrir' as const, secondVoiceName: 'Kore' as const };
 
 test('parseDialogue reads "Name: text" lines and continuation lines', () => {
   const turns = parseDialogue('مقدمة بلا اسم\nجمال: أهلاً يا سارة!\nسارة: أهلاً بيك.\nوالله مشتاقين.\n\nجمال: السعر 250 جنيه');
@@ -22,7 +25,7 @@ test('parseDialogue does not treat times or cue tags as speaker names', () => {
 });
 
 test('single-voice request is unchanged when dialogue mode is off', () => {
-  const r = buildTtsRequest('مرحبا 100%', DEFAULT_SETTINGS);
+  const r = buildTtsRequest('مرحبا 100%', KHARTOUM);
   assert.equal(r.contents[0].parts.length, 1);
   assert.deepEqual(r.speechConfig, { voiceConfig: { prebuiltVoiceConfig: { voiceName: DEFAULT_SETTINGS.voiceName } } });
   assert.ok(r.preparedText.includes('مية في المية'));

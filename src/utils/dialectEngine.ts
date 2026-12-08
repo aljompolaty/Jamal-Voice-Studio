@@ -235,14 +235,25 @@ export const DEFAULT_LEXICON: LexiconEntry[] = [
   },
 ];
 
-export const DEFAULT_SETTINGS: StudioSettings = {
+/**
+ * The studio's main voice: Fenrir reading Modern Standard Arabic slowly and
+ * calmly as a warm narrator (chosen from the curriculum lesson trial).
+ */
+export const DEFAULT_VOICE_PROFILE = {
   voiceName: 'Fenrir',
-  model: 'gemini-3.8-flash-tts',
-  dialect: 'sudanese-khartoum',
-  persona: 'youtuber-tech',
-  pacing: '1.0x',
-  energy: 'dynamic',
+  dialect: 'msa-standard',
+  persona: 'documentary-warm',
+  pacing: '0.9x',
+  energy: 'calm',
   strictVerbatim: true,
+} as const satisfies Partial<StudioSettings>;
+
+/** Bump when DEFAULT_VOICE_PROFILE changes so saved settings adopt it once. */
+export const DEFAULT_VOICE_PROFILE_VERSION = 2;
+
+export const DEFAULT_SETTINGS: StudioSettings = {
+  ...DEFAULT_VOICE_PROFILE,
+  model: 'gemini-3.8-flash-tts',
   naturalFillers: false,
   colloquialNumbers: true,
   lexicon: DEFAULT_LEXICON,
