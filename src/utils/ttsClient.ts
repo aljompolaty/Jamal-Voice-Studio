@@ -28,6 +28,7 @@ export class TtsError extends Error {
 
   /** Quota/rate errors that clear up if we wait. */
   get isRetryable(): boolean {
+    if (this.code === 'UPSTREAM_DAILY_LIMIT') return false; // Waiting minutes will not help.
     return this.status === 429 || (this.status === 503 && this.code !== 'MISSING_API_KEY');
   }
 }
@@ -104,9 +105,31 @@ export async function requestConversion(
   return { text: payload.text, model: payload.model ?? '', missingTags: payload.missingTags ?? [] };
 }
 
+/** "11 ساعة و21 دقيقة" style wait, in the interface language. */
+export function formatWaitLocalized(seconds: number | undefined, t: Translations): string {
+  if (!seconds || !Number.isFinite(seconds)) return t.player.waitUnknown;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.ceil((seconds % 3600) / 60);
+  return h > 0
+    ? t.player.waitHours.replace('{h}', String(h)).replace('{m}', String(m))
+    : t.player.waitMinutes.replace('{m}', String(Math.max(1, m)));
+}
+
+/** True when stopping is the only sensible reaction (no retry will succeed soon). */
+export function isDailyLimitError(err: unknown): boolean {
+  return (
+    err instanceof TtsError &&
+    (err.code === 'DAILY_LIMIT' || err.code === 'GLOBAL_DAILY_LIMIT' || err.code === 'UPSTREAM_DAILY_LIMIT')
+  );
+}
+
 /** Turns a generation error into a message in the interface language. */
-export function localizeTtsError(err: unknown, t: Translations): string {
+export function localizeTtsError(err: unknown, t: Translations, model?: TtsModelId): string {
   if (err instanceof TtsError) {
+    if (err.code === 'UPSTREAM_DAILY_LIMIT') {
+      const template = model === 'gemini-3.8-flash-lite-tts' ? t.player.upstreamDailyLimitLite : t.player.upstreamDailyLimit;
+      return template.replace('{wait}', formatWaitLocalized(err.retryAfterSeconds, t));
+    }
     if (err.code === 'RATE_LIMITED' || err.code === 'UPSTREAM_RATE_LIMITED') return t.player.rateLimited;
     if (err.code === 'DAILY_LIMIT' || err.code === 'GLOBAL_DAILY_LIMIT') return t.player.dailyLimit;
     if (err.code === 'CONVERT_FAILED') return t.convert.failed;

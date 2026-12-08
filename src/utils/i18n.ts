@@ -100,6 +100,11 @@ export interface Translations {
     exportSrtHint: string;
     exportSrtDone: string;
     exportSrtEmpty: string;
+    upstreamDailyLimit: string;
+    upstreamDailyLimitLite: string;
+    waitHours: string;
+    waitMinutes: string;
+    waitUnknown: string;
   };
   sidebar: {
     title: string;
@@ -366,6 +371,11 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       exportSrtHint: "Approximate timings, matched to the trim setting above. Check them in your video editor.",
       exportSrtDone: "Saved {file} with {count} captions.",
       exportSrtEmpty: "No text to subtitle in this take.",
+      upstreamDailyLimit: "Gemini's free daily quota for this speech model is used up. It resets in {wait}. Switch the speech engine to “Fast”, or enable billing on your Gemini key.",
+      upstreamDailyLimitLite: "Gemini's free daily quota for this speech model is used up. It resets in {wait}. Enable billing on your Gemini key to keep generating today.",
+      waitHours: "{h} h {m} min",
+      waitMinutes: "{m} min",
+      waitUnknown: "a few hours",
     },
     sidebar: {
       title: 'Voice & Dialect Direction',
@@ -682,6 +692,11 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       exportSrtHint: "توقيت تقريبي يطابق خيار قص الصمت أعلاه. راجعه في برنامج المونتاج.",
       exportSrtDone: "تم حفظ {file} وفيه {count} سطر ترجمة.",
       exportSrtEmpty: "لا يوجد نص لترجمته في هذا التسجيل.",
+      upstreamDailyLimit: "انتهت الحصة اليومية المجانية من Gemini لهذا النموذج، وتتجدد بعد {wait}. جرّب «توليد سريع» من محرك التوليد، أو فعّل الدفع على مفتاح Gemini.",
+      upstreamDailyLimitLite: "انتهت الحصة اليومية المجانية من Gemini لهذا النموذج، وتتجدد بعد {wait}. فعّل الدفع على مفتاح Gemini لتكمل التوليد اليوم.",
+      waitHours: "{h} ساعة و{m} دقيقة",
+      waitMinutes: "{m} دقيقة",
+      waitUnknown: "بضع ساعات",
     },
     sidebar: {
       title: 'توجيه الصوت واللهجة',

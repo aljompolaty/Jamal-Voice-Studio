@@ -20,7 +20,7 @@ import {
   putSegmentAudio,
   type SegmentAudio,
 } from '../utils/takeStore';
-import { TtsError, localizeTtsError, requestSpeech } from '../utils/ttsClient';
+import { TtsError, isDailyLimitError, localizeTtsError, requestSpeech } from '../utils/ttsClient';
 
 const STORAGE_PROJECT_KEY = 'jamal_voice_studio_project_v1';
 const MAX_ATTEMPTS = 6;
@@ -191,9 +191,10 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
           return true;
         } catch (err) {
           if (isAbort(err)) throw err;
-          if (err instanceof TtsError && (err.code === 'DAILY_LIMIT' || err.code === 'GLOBAL_DAILY_LIMIT')) {
-            setSegStatus(key, { state: 'error', message: localizeTtsError(err, t) });
-            setNotice({ ok: false, text: t.project.dailyStop });
+          if (isDailyLimitError(err)) {
+            const message = localizeTtsError(err, t, settings.model);
+            setSegStatus(key, { state: 'error', message });
+            setNotice({ ok: false, text: (err as TtsError).code === 'UPSTREAM_DAILY_LIMIT' ? message : t.project.dailyStop });
             return false;
           }
           if (err instanceof TtsError && err.isRetryable && attempt < MAX_ATTEMPTS) {
@@ -202,7 +203,7 @@ export function ProjectView({ settings, onTakeCreated, t }: ProjectViewProps) {
             await sleep(wait * 1000, signal);
             continue;
           }
-          setSegStatus(key, { state: 'error', message: localizeTtsError(err, t) });
+          setSegStatus(key, { state: 'error', message: localizeTtsError(err, t, settings.model) });
           return true; // Move on to the next segment.
         }
       }

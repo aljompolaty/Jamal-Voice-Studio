@@ -6,7 +6,7 @@
  */
 import { buildTtsRequest, type TtsRequest } from './tts.ts';
 import { ensureWav } from './audio.ts';
-import { parseRetryAfterSeconds } from './retryAfter.ts';
+import { formatWait, isDailyQuotaError, parseRetryAfterSeconds } from './retryAfter.ts';
 import { masterAudio, decodeWav, durationSeconds, encodeWav16, trimRange, type LoudnessPreset } from '../src/utils/audioMaster.ts';
 import { dialogueSpeakers, parseDialogue, type StudioSettings } from '../src/utils/dialectEngine.ts';
 import { base64ToBytes, bytesToBase64 } from '../src/utils/exportTake.ts';
@@ -93,6 +93,17 @@ export async function synthesizePiece(
       return ensureWav(base64ToBytes(inline.data), inline.mimeType ?? '').bytes;
     } catch (err) {
       const status = statusOf(err);
+      const message = (err as Error)?.message ?? '';
+      if (status === 429 && isDailyQuotaError(message)) {
+        const wait = parseRetryAfterSeconds(message, 2 * 86_400);
+        const other = settings.model === 'gemini-3.8-flash-lite-tts' ? undefined : 'gemini-3.8-flash-lite-tts';
+        throw new VoiceJobError(
+          `Gemini's free daily quota for ${settings.model} is used up` +
+            (wait ? `; it resets in ${formatWait(wait)}` : '') +
+            (other ? `. Retry with model "${other}" (separate quota) or enable billing on the key.` : '. Enable billing on the key or wait for the reset.'),
+          'UPSTREAM_DAILY_LIMIT'
+        );
+      }
       const retryable = status === 429 || status === 503 || status === 500;
       if (!retryable || attempt >= maxAttempts) {
         if (status === 429) {
@@ -103,7 +114,7 @@ export async function synthesizePiece(
         }
         throw err;
       }
-      const wait = Math.min(90, parseRetryAfterSeconds((err as Error)?.message ?? '') ?? 20) + 1;
+      const wait = Math.min(90, parseRetryAfterSeconds(message) ?? 20) + 1;
       hooks.onProgress?.(0, 0, `${hooks.label ?? 'Piece'}: model busy (${status}), retrying in ${wait}s`);
       await sleep(wait * 1000);
     }

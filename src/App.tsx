@@ -233,7 +233,7 @@ export default function App() {
 
       addTake(newTake);
     } catch (err: unknown) {
-      setGenerationError(localizeTtsError(err, t));
+      setGenerationError(localizeTtsError(err, t, settings.model));
     } finally {
       setIsGenerating(false);
     }

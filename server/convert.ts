@@ -126,6 +126,7 @@ export async function convertToKhartoum(
       lastStatus = errorStatus(err);
       lastMessage = (err as Error)?.message ?? String(err);
       console.warn(`Dialect conversion: ${model} failed (${lastStatus}); trying the next model.`);
+      // (Per-day quotas are per model, so the next model may still have room.)
       // Auth errors will fail the same way on every model.
       if (lastStatus === 401 || lastStatus === 403) break;
     } finally {
@@ -133,6 +134,9 @@ export async function convertToKhartoum(
     }
   }
 
+  if (lastStatus === 429 && /PerDay|per day/i.test(lastMessage)) {
+    throw new ConvertError("Gemini's free daily quota for the text models is used up.", 429, 'UPSTREAM_DAILY_LIMIT');
+  }
   if (lastStatus === 429) {
     throw new ConvertError('Text model quota reached. Please wait a moment.', 429, 'UPSTREAM_RATE_LIMITED');
   }
