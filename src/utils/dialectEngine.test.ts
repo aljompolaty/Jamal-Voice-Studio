@@ -94,3 +94,38 @@ test('formatTimecode renders MM:SS consistently', () => {
   assert.equal(formatTimecode(9), '00:09');
   assert.equal(formatTimecode(75), '01:15');
 });
+
+test('phonetic notes are stable across repeated analyses (no global-regex lastIndex bug)', () => {
+  const script = 'صاحبي قال لي: انت قاعد وين؟ الجهاز حقي';
+  const runs = [1, 2, 3].map(() =>
+    analyzeScriptForStudio(script, DEFAULT_SETTINGS)
+      .phoneticNotes.map((n) => n.term)
+      .join(',')
+  );
+  assert.ok(runs[0].includes('قال'));
+  assert.equal(runs[1], runs[0]);
+  assert.equal(runs[2], runs[0]);
+});
+
+test('numberToSudaneseArabic handles hundreds of thousands and millions', () => {
+  assert.equal(numberToSudaneseArabic(150000), 'مية وخمسين ألف');
+  assert.equal(numberToSudaneseArabic(1000000), 'مليون');
+  assert.equal(numberToSudaneseArabic(2000000), 'مليونين');
+  assert.equal(numberToSudaneseArabic(3000000), 'تلاتة ملايين');
+  assert.equal(numberToSudaneseArabic(1250000), 'مليون وميتين وخمسين ألف');
+});
+
+test('normalizeColloquialNumbers handles separators, Arabic-Indic digits and decimals', () => {
+  assert.equal(normalizeColloquialNumbers('السعر 11,000 جنيه'), 'السعر حداشر ألف جنيه');
+  assert.equal(normalizeColloquialNumbers('٢٥٠ جنيه'), 'ميتين وخمسين جنيه');
+  assert.equal(normalizeColloquialNumbers('٣٠٪'), 'تلاتين في المية');
+  assert.equal(normalizeColloquialNumbers('2.5 كيلو'), 'اتنين ونص كيلو');
+  assert.equal(normalizeColloquialNumbers('0.5 لتر'), 'نص لتر');
+  assert.equal(normalizeColloquialNumbers('1.75 متر'), 'واحد فاصلة خمسة وسبعين متر');
+  assert.equal(normalizeColloquialNumbers('سعره 250.'), 'سعره ميتين وخمسين.');
+});
+
+test('normalizeColloquialNumbers leaves product codes and versions alone', () => {
+  assert.equal(normalizeColloquialNumbers('USB3 و iPhone15'), 'USB3 و iPhone15');
+  assert.equal(normalizeColloquialNumbers('نسخة 1.2.3'), 'نسخة 1.2.3');
+});

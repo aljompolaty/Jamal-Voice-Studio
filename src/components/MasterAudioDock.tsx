@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { blendSpectrumBars, downsampleFrequencyBins } from '../utils/audioSpectrum';
 import { formatTimecode, type SavedTake } from '../utils/dialectEngine';
+import { downloadTake } from '../utils/download';
 import type { Translations } from '../utils/i18n';
 
 interface MasterAudioDockProps {
@@ -68,6 +69,13 @@ export function MasterAudioDock({
       audioRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate]);
+
+  // The transport is hidden while generating or showing an error, so stop playback.
+  useEffect(() => {
+    if ((isGenerating || error) && audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
+  }, [isGenerating, error]);
 
   // Real-time Web Audio AnalyserNode spectrum loop during playback
   useEffect(() => {
@@ -197,24 +205,7 @@ export function MasterAudioDock({
   };
 
   const handleDownload = () => {
-    if (!take) return;
-    const byteCharacters = atob(take.audioBase64);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) {
-      byteNumbers[i] = byteCharacters.charCodeAt(i);
-    }
-    const blob = new Blob([new Uint8Array(byteNumbers)], {
-      type: take.mimeType || 'audio/wav',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    const safeSlug = take.voiceName.toLowerCase();
-    link.download = `jamal-voice-${safeSlug}-${take.id.slice(0, 6)}.wav`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    if (take) downloadTake(take);
   };
 
   const progressRatio =
@@ -226,6 +217,23 @@ export function MasterAudioDock({
       data-testid="master-audio-dock"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#101319]/95 backdrop-blur-md"
     >
+      {/* Always mounted: the Web Audio analyser is bound to this element once,
+          so unmounting it (while generating or on error) broke the spectrum. */}
+      <audio
+        ref={audioRef}
+        src={audioSrc || undefined}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false);
+          setCurrentTime(duration || take?.durationSeconds || 0);
+        }}
+        className="hidden"
+      />
       <div className="mx-auto max-w-[1440px] px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
         {/* Error State Banner */}
         {error && !isGenerating && (
@@ -344,21 +352,6 @@ export function MasterAudioDock({
         {/* Active Audio Transport + Live Spectrum + Interactive Scrubber */}
         {take && !isGenerating && !error && (
           <div>
-            <audio
-              ref={audioRef}
-              src={audioSrc}
-              onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) => {
-                const d = e.currentTarget.duration;
-                if (Number.isFinite(d) && d > 0) setDuration(d);
-              }}
-              onEnded={() => {
-                setIsPlaying(false);
-                setCurrentTime(duration || take.durationSeconds);
-              }}
-              className="hidden"
-            />
-
             <div className="flex items-center gap-2.5 sm:gap-4">
               {/* Transport Controls */}
               <div className="flex items-center gap-1.5 shrink-0">
