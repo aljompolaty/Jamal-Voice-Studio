@@ -12,6 +12,16 @@ export function getTextDirection(lang: AppLanguage): 'ltr' | 'rtl' {
   return lang === 'ar' ? 'rtl' : 'ltr';
 }
 
+/** A counted phrase per Arabic number class; {n} is the number. */
+export interface CountForms {
+  one: string;
+  two: string;
+  /** 3 to 10. */
+  few: string;
+  /** 11 and up. */
+  many: string;
+}
+
 export interface Translations {
   brandName: string;
   languageLabel: string;
@@ -30,6 +40,7 @@ export interface Translations {
     resetDefaultScript: string;
     downloadWav: string;
     retrySynthesis: string;
+    switchToFast: string;
     openStudioBooth: string;
     addLexiconRule: string;
     testInStudio: string;
@@ -102,8 +113,11 @@ export interface Translations {
     exportSrtEmpty: string;
     upstreamDailyLimit: string;
     upstreamDailyLimitLite: string;
+    /** "{h} and {m}" joiner; both are already-counted phrases. */
     waitHours: string;
-    waitMinutes: string;
+    /** Counted forms; Arabic needs one / two / 3–10 / 11+ separately. */
+    hourForms: CountForms;
+    minuteForms: CountForms;
     waitUnknown: string;
   };
   sidebar: {
@@ -288,6 +302,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       resetDefaultScript: 'Reset Default Script',
       downloadWav: 'Download WAV',
       retrySynthesis: 'Retry Synthesis',
+      switchToFast: 'Switch to Fast',
       openStudioBooth: 'Open Studio Booth',
       addLexiconRule: 'Add Lexicon Rule',
       testInStudio: 'Test in Studio',
@@ -373,8 +388,9 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       exportSrtEmpty: "No text to subtitle in this take.",
       upstreamDailyLimit: "Gemini's free daily quota for this speech model is used up. It resets in {wait}. Switch the speech engine to “Fast”, or enable billing on your Gemini key.",
       upstreamDailyLimitLite: "Gemini's free daily quota for this speech model is used up. It resets in {wait}. Enable billing on your Gemini key to keep generating today.",
-      waitHours: "{h} h {m} min",
-      waitMinutes: "{m} min",
+      waitHours: "{h} {m}",
+      hourForms: { one: '1 h', two: '2 h', few: '{n} h', many: '{n} h' },
+      minuteForms: { one: '1 min', two: '2 min', few: '{n} min', many: '{n} min' },
       waitUnknown: "a few hours",
     },
     sidebar: {
@@ -609,6 +625,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       resetDefaultScript: 'استعادة النص الافتراضي',
       downloadWav: 'تحميل WAV',
       retrySynthesis: 'إعادة المحاولة',
+      switchToFast: 'التبديل إلى توليد سريع',
       openStudioBooth: 'فتح الاستوديو',
       addLexiconRule: 'إضافة قاعدة نطق',
       testInStudio: 'تجربة في الاستوديو',
@@ -694,8 +711,9 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       exportSrtEmpty: "لا يوجد نص لترجمته في هذا التسجيل.",
       upstreamDailyLimit: "انتهت الحصة اليومية المجانية من Gemini لهذا النموذج، وتتجدد بعد {wait}. جرّب «توليد سريع» من محرك التوليد، أو فعّل الدفع على مفتاح Gemini.",
       upstreamDailyLimitLite: "انتهت الحصة اليومية المجانية من Gemini لهذا النموذج، وتتجدد بعد {wait}. فعّل الدفع على مفتاح Gemini لتكمل التوليد اليوم.",
-      waitHours: "{h} ساعة و{m} دقيقة",
-      waitMinutes: "{m} دقيقة",
+      waitHours: "{h} و{m}",
+      hourForms: { one: 'ساعة', two: 'ساعتين', few: '{n} ساعات', many: '{n} ساعة' },
+      minuteForms: { one: 'دقيقة', two: 'دقيقتين', few: '{n} دقائق', many: '{n} دقيقة' },
       waitUnknown: "بضع ساعات",
     },
     sidebar: {

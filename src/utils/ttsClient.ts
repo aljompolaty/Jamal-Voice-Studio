@@ -1,5 +1,5 @@
 import type { StudioSettings, TtsModelId, VoiceName } from './dialectEngine.ts';
-import type { Translations } from './i18n.ts';
+import type { CountForms, Translations } from './i18n.ts';
 
 export interface SpeechResponse {
   audioBase64: string;
@@ -105,14 +105,24 @@ export async function requestConversion(
   return { text: payload.text, model: payload.model ?? '', missingTags: payload.missingTags ?? [] };
 }
 
-/** "11 ساعة و21 دقيقة" style wait, in the interface language. */
+/** Picks the counted phrase for n ("ساعتين", "10 ساعات", "11 ساعة"). */
+export function countPhrase(n: number, forms: CountForms): string {
+  const form = n === 1 ? forms.one : n === 2 ? forms.two : n >= 3 && n <= 10 ? forms.few : forms.many;
+  return form.replace('{n}', String(n));
+}
+
+/** "10 ساعات و21 دقيقة" style wait, in the interface language. */
 export function formatWaitLocalized(seconds: number | undefined, t: Translations): string {
   if (!seconds || !Number.isFinite(seconds)) return t.player.waitUnknown;
-  const h = Math.floor(seconds / 3600);
-  const m = Math.ceil((seconds % 3600) / 60);
-  return h > 0
-    ? t.player.waitHours.replace('{h}', String(h)).replace('{m}', String(m))
-    : t.player.waitMinutes.replace('{m}', String(Math.max(1, m)));
+  let h = Math.floor(seconds / 3600);
+  let m = Math.ceil((seconds % 3600) / 60);
+  if (m === 60) {
+    h += 1;
+    m = 0;
+  }
+  if (h === 0) return countPhrase(Math.max(1, m), t.player.minuteForms);
+  const hours = countPhrase(h, t.player.hourForms);
+  return m === 0 ? hours : t.player.waitHours.replace('{h}', hours).replace('{m}', countPhrase(m, t.player.minuteForms));
 }
 
 /** True when stopping is the only sensible reaction (no retry will succeed soon). */
@@ -121,6 +131,22 @@ export function isDailyLimitError(err: unknown): boolean {
     err instanceof TtsError &&
     (err.code === 'DAILY_LIMIT' || err.code === 'GLOBAL_DAILY_LIMIT' || err.code === 'UPSTREAM_DAILY_LIMIT')
   );
+}
+
+/** What the error banner should offer after a failed generation. */
+export type ErrorRecovery = 'retry' | 'switchToFast' | 'none';
+
+/**
+ * Picks the banner action for a failed generation. Gemini's daily quota is
+ * per model, so on the studio model the useful move is switching to Fast;
+ * on any other daily limit, retrying today cannot succeed.
+ */
+export function errorRecovery(err: unknown, model?: TtsModelId): ErrorRecovery {
+  if (!isDailyLimitError(err)) return 'retry';
+  if ((err as TtsError).code === 'UPSTREAM_DAILY_LIMIT' && model !== 'gemini-3.8-flash-lite-tts') {
+    return 'switchToFast';
+  }
+  return 'none';
 }
 
 /** Turns a generation error into a message in the interface language. */
