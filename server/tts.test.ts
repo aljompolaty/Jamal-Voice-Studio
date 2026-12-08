@@ -27,7 +27,8 @@ test('parseDialogue does not treat times or cue tags as speaker names', () => {
 test('single-voice request is unchanged when dialogue mode is off', () => {
   const r = buildTtsRequest('مرحبا 100%', KHARTOUM);
   assert.equal(r.contents[0].parts.length, 1);
-  assert.deepEqual(r.speechConfig, { voiceConfig: { prebuiltVoiceConfig: { voiceName: DEFAULT_SETTINGS.voiceName } } });
+  // Jamal, the official voice, is Gemini's Fenrir.
+  assert.deepEqual(r.speechConfig, { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Fenrir' } } });
   assert.ok(r.preparedText.includes('مية في المية'));
 });
 
