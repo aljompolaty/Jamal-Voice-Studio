@@ -10,6 +10,9 @@ import {
   numberToSudaneseArabic,
 } from './dialectEngine';
 
+/** These tests cover Khartoum dialect behaviour, so they set the dialect explicitly. */
+const KHARTOUM = { ...DEFAULT_SETTINGS, dialect: 'sudanese-khartoum' as const };
+
 test('numberToSudaneseArabic converts Sudanese numbers accurately', () => {
   assert.equal(numberToSudaneseArabic(0), 'صفر');
   assert.equal(numberToSudaneseArabic(3), 'تلاتة');
@@ -29,7 +32,7 @@ test('normalizeColloquialNumbers handles currency and percentages in default scr
 test('analyzeScriptForStudio applies custom lexicon and cue tags', () => {
   const script =
     'أهلاً في جمال فويس [وقفة 0.5ث] [تنفس طبيعي] السعر 250 جنيه بنسبة 100% [ضحكة خفيفة]';
-  const analysis = analyzeScriptForStudio(script, DEFAULT_SETTINGS);
+  const analysis = analyzeScriptForStudio(script, KHARTOUM);
 
   assert.ok(analysis.preparedText.includes('Jamal Voice'));
   assert.ok(analysis.preparedText.includes('<breath>'));
@@ -43,7 +46,7 @@ test('analyzeScriptForStudio applies custom lexicon and cue tags', () => {
 
 test('analyzeScriptForStudio detects Khartoum hard /g/ and formal ق exceptions', () => {
   const script = 'صاحبي قال لي انت قاعد في تقنية الصوت والقانون؟';
-  const analysis = analyzeScriptForStudio(script, DEFAULT_SETTINGS);
+  const analysis = analyzeScriptForStudio(script, KHARTOUM);
 
   const terms = analysis.phoneticNotes.map((n) => n.term);
   assert.ok(terms.includes('قال'));
@@ -98,7 +101,7 @@ test('formatTimecode renders MM:SS consistently', () => {
 test('phonetic notes are stable across repeated analyses (no global-regex lastIndex bug)', () => {
   const script = 'صاحبي قال لي: انت قاعد وين؟ الجهاز حقي';
   const runs = [1, 2, 3].map(() =>
-    analyzeScriptForStudio(script, DEFAULT_SETTINGS)
+    analyzeScriptForStudio(script, KHARTOUM)
       .phoneticNotes.map((n) => n.term)
       .join(',')
   );
@@ -128,4 +131,12 @@ test('normalizeColloquialNumbers handles separators, Arabic-Indic digits and dec
 test('normalizeColloquialNumbers leaves product codes and versions alone', () => {
   assert.equal(normalizeColloquialNumbers('USB3 و iPhone15'), 'USB3 و iPhone15');
   assert.equal(normalizeColloquialNumbers('نسخة 1.2.3'), 'نسخة 1.2.3');
+});
+
+test('default voice is the curriculum trial voice: Fenrir, MSA, 0.9x, warm narrator, calm', () => {
+  const { voiceName, dialect, pacing, persona, energy, strictVerbatim } = DEFAULT_SETTINGS;
+  assert.deepEqual(
+    { voiceName, dialect, pacing, persona, energy, strictVerbatim },
+    { voiceName: 'Fenrir', dialect: 'msa-standard', pacing: '0.9x', persona: 'documentary-warm', energy: 'calm', strictVerbatim: true }
+  );
 });

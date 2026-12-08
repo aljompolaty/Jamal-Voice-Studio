@@ -10,18 +10,21 @@ import {
   type DialectRule,
 } from './dialectEngine.ts';
 
+/** These tests cover Khartoum dialect behaviour, so they set the dialect explicitly. */
+const KHARTOUM = { ...DEFAULT_SETTINGS, dialect: 'sudanese-khartoum' as const };
+
 const script = 'صاحبي قال لي الجهاز دا بتقعد بطاريته يومين والقانون واضح.';
 
 test('default rules give the same director notes as before', () => {
-  const notes = analyzeScriptForStudio(script, DEFAULT_SETTINGS).phoneticNotes.map((n) => n.term);
+  const notes = analyzeScriptForStudio(script, KHARTOUM).phoneticNotes.map((n) => n.term);
   assert.deepEqual(notes, ['قال', 'يقعد/بتقعد/بقعد', 'القانون', 'جهاز']);
 });
 
 test('matched rules are added to the style prompt, not in MSA', () => {
-  const prompt = analyzeScriptForStudio(script, DEFAULT_SETTINGS).stylePrompt;
+  const prompt = analyzeScriptForStudio(script, KHARTOUM).stylePrompt;
   assert.match(prompt, /Word Pronunciation Rules: "قال" -> Pronounce ق as hard \/g\/ \("Gal"\)/);
   assert.match(prompt, /"القانون" -> Retain standard classical ق \/q\//);
-  const msa = analyzeScriptForStudio(script, { ...DEFAULT_SETTINGS, dialect: 'msa-standard' });
+  const msa = analyzeScriptForStudio(script, { ...KHARTOUM, dialect: 'msa-standard' });
   assert.doesNotMatch(msa.stylePrompt, /Word Pronunciation Rules/);
   assert.equal(msa.phoneticNotes.length, 0);
 });
@@ -33,7 +36,7 @@ test('disabled rules are skipped and custom rules use their own note', () => {
   ];
   const matched = matchDialectRules(script, rules).map((r) => r.word);
   assert.ok(!matched.includes('قال'));
-  const analysis = analyzeScriptForStudio(script, { ...DEFAULT_SETTINGS, dialectRules: rules });
+  const analysis = analyzeScriptForStudio(script, { ...KHARTOUM, dialectRules: rules });
   assert.match(analysis.stylePrompt, /"بطاريته" -> Stress the second syllable/);
 });
 

@@ -53,8 +53,8 @@ const server = new McpServer(
     instructions:
       'Jamal Voice Studio turns Arabic (and mixed Arabic/English) text into natural studio narration with Gemini voices. ' +
       'Use generate_speech to write a WAV or MP3 file (optionally with an SRT subtitle file). ' +
-      'For Sudanese school curriculum content written in Modern Standard Arabic, use dialect "msa-standard" with strict_verbatim true; ' +
-      'use "sudanese-khartoum" for colloquial Sudanese content, ads and podcasts. ' +
+      'The default voice is the studio main voice: Fenrir reading Modern Standard Arabic at 0.9x as a calm, warm narrator, ' +
+      'which suits Sudanese school curriculum content. Use dialect "sudanese-khartoum" for colloquial Sudanese content, ads and podcasts. ' +
       'For two-person dialogues set dialogue true and write every line as "Name: text" (max 2 speakers). ' +
       'Free Gemini keys allow only a few requests per minute: long texts take a while because the job waits out quota limits automatically. ' +
       'Call list_voice_options to see voices and styles.',
@@ -103,10 +103,10 @@ server.registerTool(
         .describe('Absolute path of the audio file to write, ending in .mp3 or .wav. Parent folders are created.'),
       voice: z.enum(VOICE_NAMES).optional().describe('Voice (first speaker in dialogue). Default Fenrir.'),
       second_voice: z.enum(VOICE_NAMES).optional().describe('Second speaker voice in dialogue mode. Default Kore.'),
-      dialect: z.enum(DIALECT_MODES).optional().describe('Default sudanese-khartoum. Use msa-standard for textbook Arabic.'),
-      persona: z.enum(PERSONA_PRESETS).optional(),
-      pacing: z.enum(PACING_PRESETS).optional().describe('0.9x is good for young learners.'),
-      energy: z.enum(ENERGY_PRESETS).optional(),
+      dialect: z.enum(DIALECT_MODES).optional().describe('Default msa-standard (textbook Arabic). Use sudanese-khartoum for colloquial content.'),
+      persona: z.enum(PERSONA_PRESETS).optional().describe('Default documentary-warm.'),
+      pacing: z.enum(PACING_PRESETS).optional().describe('Default 0.9x, good for learners.'),
+      energy: z.enum(ENERGY_PRESETS).optional().describe('Default calm.'),
       model: z.enum(TTS_MODEL_IDS).optional(),
       dialogue: z.boolean().optional().describe('Two-voice dialogue: every line "Name: text", max 2 names.'),
       strict_verbatim: z.boolean().optional().describe('Read word for word (default true).'),
