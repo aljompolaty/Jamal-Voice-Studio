@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Languages, Mic, RotateCcw } from 'lucide-react';
 import { DialectRulesView } from './components/DialectRulesView';
 import { localizeTtsError, requestSpeech } from './utils/ttsClient';
+import { KhartoumConvert } from './components/KhartoumConvert';
 import { ExportDialog } from './components/ExportDialog';
 import { ProjectView } from './components/ProjectView';
 import { LexiconView } from './components/LexiconView';
@@ -15,6 +16,11 @@ import {
   DEFAULT_SETTINGS,
   SAMPLE_SCRIPTS,
   analyzeScriptForStudio,
+  dialogueSpeakers,
+  sanitizeDialectRules,
+  parseDialogue,
+  voiceForSpeaker,
+  MAX_DIALOGUE_SPEAKERS,
   type LexiconEntry,
   type SavedTake,
   type StudioSettings,
@@ -56,6 +62,7 @@ function loadSavedSettings(): StudioSettings {
       lexicon: Array.isArray(parsed.lexicon)
         ? parsed.lexicon
         : DEFAULT_SETTINGS.lexicon,
+      dialectRules: sanitizeDialectRules(parsed.dialectRules),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -172,8 +179,24 @@ export default function App() {
     });
   };
 
+  const speakers = useMemo(
+    () => (settings.dialogueMode ? dialogueSpeakers(parseDialogue(script)) : []),
+    [script, settings.dialogueMode]
+  );
+  const dialogueProblem = !settings.dialogueMode
+    ? null
+    : speakers.length === 0
+      ? t.editor.noSpeakers
+      : speakers.length > MAX_DIALOGUE_SPEAKERS
+        ? t.editor.tooManySpeakers.replace('{count}', String(speakers.length))
+        : null;
+
   const handleGenerate = async () => {
     if (!script.trim() || isGenerating) return;
+    if (dialogueProblem) {
+      setGenerationError(dialogueProblem);
+      return;
+    }
 
     setActiveTab('studio');
     setIsGenerating(true);
@@ -196,6 +219,7 @@ export default function App() {
         audioBase64: payload.audioBase64,
         mimeType: payload.mimeType || 'audio/wav',
         createdAt: new Date().toISOString(),
+        dialogue: settings.dialogueMode || undefined,
       };
 
       addTake(newTake);
@@ -390,7 +414,12 @@ export default function App() {
                         <button
                           key={sample.id}
                           type="button"
-                          onClick={() => setScript(sample.script)}
+                          onClick={() => {
+                            setScript(sample.script);
+                            if (sample.dialogue && !settings.dialogueMode) {
+                              setSettings({ ...settings, dialogueMode: true });
+                            }
+                          }}
                           className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                             isCurrent
                               ? 'bg-amber-500 text-slate-950 font-semibold'
@@ -443,6 +472,33 @@ export default function App() {
                   placeholder={t.editor.placeholder}
                   className="mt-3.5 w-full resize-y rounded-lg border border-white/10 bg-[#0B0D11] p-4 font-arabic text-lg leading-relaxed text-slate-50 placeholder:text-slate-600 focus:border-amber-500 focus:outline-none"
                 />
+
+                <KhartoumConvert text={script} onApply={setScript} t={t} />
+
+                {settings.dialogueMode && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium text-slate-400">
+                      {t.editor.speakersLabel}
+                    </span>
+                    {speakers.slice(0, MAX_DIALOGUE_SPEAKERS).map((name) => (
+                      <span
+                        key={name}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#0D1016] px-2.5 py-1 text-slate-200"
+                      >
+                        <span className="font-semibold">{name}</span>
+                        <span aria-hidden="true" className="text-slate-500">→</span>
+                        <span className="text-amber-400">
+                          {voiceForSpeaker(name, speakers, settings)}
+                        </span>
+                      </span>
+                    ))}
+                    {dialogueProblem && (
+                      <span role="status" className="text-rose-300">
+                        {dialogueProblem}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
                   <div className="flex flex-wrap items-center gap-2 font-mono-tabular">
@@ -548,7 +604,12 @@ export default function App() {
         )}
 
         {activeTab === 'rules' && (
-          <DialectRulesView onLoadExample={handleLoadScriptInStudio} t={t} />
+          <DialectRulesView
+            onLoadExample={handleLoadScriptInStudio}
+            rules={settings.dialectRules}
+            onRulesChange={(dialectRules) => setSettings((prev) => ({ ...prev, dialectRules }))}
+            t={t}
+          />
         )}
 
         {activeTab === 'lexicon' && (

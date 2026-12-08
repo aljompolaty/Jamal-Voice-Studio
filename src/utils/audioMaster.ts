@@ -201,8 +201,8 @@ export function samplePeakDb(samples: Float32Array): number {
 
 // ---------- Editing ----------
 
-/** Removes leading/trailing audio quieter than `thresholdDb`, keeping `padMs` of air. */
-export function trimSilence(audio: PcmAudio, thresholdDb = -45, padMs = 120): PcmAudio {
+/** Sample range from the first to the last 10 ms window louder than `thresholdDb`; null if all quiet. */
+export function speechBounds(audio: PcmAudio, thresholdDb = -45): { start: number; end: number } | null {
   const { samples, sampleRate } = audio;
   const threshold = Math.pow(10, thresholdDb / 20);
   const window = Math.max(1, Math.round(sampleRate * 0.01)); // 10 ms
@@ -214,13 +214,25 @@ export function trimSilence(audio: PcmAudio, thresholdDb = -45, padMs = 120): Pc
   };
   let first = 0;
   while (first < samples.length && !loud(first)) first += window;
-  if (first >= samples.length) return { samples: new Float32Array(0), sampleRate };
+  if (first >= samples.length) return null;
   let last = samples.length - window;
   while (last > first && !loud(last)) last -= window;
-  const pad = Math.round((padMs / 1000) * sampleRate);
-  const start = Math.max(0, first - pad);
-  const end = Math.min(samples.length, last + window + pad);
-  return { samples: samples.slice(start, end), sampleRate };
+  return { start: first, end: Math.min(samples.length, last + window) };
+}
+
+/** The sample range trimSilence keeps; null when the audio is silent. */
+export function trimRange(audio: PcmAudio, thresholdDb = -45, padMs = 120): { start: number; end: number } | null {
+  const bounds = speechBounds(audio, thresholdDb);
+  if (!bounds) return null;
+  const pad = Math.round((padMs / 1000) * audio.sampleRate);
+  return { start: Math.max(0, bounds.start - pad), end: Math.min(audio.samples.length, bounds.end + pad) };
+}
+
+/** Removes leading/trailing audio quieter than `thresholdDb`, keeping `padMs` of air. */
+export function trimSilence(audio: PcmAudio, thresholdDb = -45, padMs = 120): PcmAudio {
+  const range = trimRange(audio, thresholdDb, padMs);
+  if (!range) return { samples: new Float32Array(0), sampleRate: audio.sampleRate };
+  return { samples: audio.samples.slice(range.start, range.end), sampleRate: audio.sampleRate };
 }
 
 export function applyGainDb(audio: PcmAudio, gainDb: number): PcmAudio {

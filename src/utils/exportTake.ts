@@ -1,4 +1,5 @@
-import { decodeWav, durationSeconds, encodeWav16, masterAudio, type LoudnessPreset } from './audioMaster.ts';
+import { decodeWav, durationSeconds, encodeWav16, masterAudio, trimRange, type LoudnessPreset } from './audioMaster.ts';
+import { buildSrt, captionsForTake } from './srt.ts';
 import type { SavedTake } from './dialectEngine.ts';
 
 export type ExportFormat = 'wav' | 'mp3';
@@ -65,5 +66,26 @@ export async function exportTake(take: SavedTake, options: ExportOptions): Promi
     outputLufs: mastered.outputLufs,
     missedTarget: mastered.missedTarget,
     seconds: durationSeconds(mastered.audio),
+  };
+}
+
+/**
+ * Approximate SRT subtitles matching the audio `exportTake` produces with the
+ * same options (trimming shifts the timings).
+ */
+export function exportSubtitles(take: SavedTake, options: Pick<ExportOptions, 'trim'>): { text: string; fileName: string; count: number } {
+  const audio = decodeWav(base64ToBytes(take.audioBase64));
+  const range = options.trim ? trimRange(audio) : null;
+  const offset = range ? range.start / audio.sampleRate : 0;
+  const limit = range ? (range.end - range.start) / audio.sampleRate : Infinity;
+  const captions = captionsForTake(audio, take.script, {
+    regions: take.regions,
+    dialogue: take.dialogue,
+    offset,
+  }).map((c) => ({ ...c, end: Math.min(c.end, limit) }));
+  return {
+    text: buildSrt(captions.filter((c) => c.end > c.start)),
+    fileName: `jamal-voice-${take.voiceName.toLowerCase()}-${take.id.slice(-6)}.srt`,
+    count: captions.length,
   };
 }

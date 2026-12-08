@@ -31,6 +31,99 @@ export interface LexiconEntry {
   notes?: string;
 }
 
+export type DialectRuleKind = 'qaf-g' | 'qaf-formal' | 'jim-soft' | 'custom';
+export const DIALECT_RULE_KINDS: DialectRuleKind[] = ['qaf-g', 'qaf-formal', 'jim-soft', 'custom'];
+export const MAX_DIALECT_RULES = 200;
+
+/**
+ * A word-level pronunciation rule. `word` may list spellings separated by
+ * "/" (e.g. "يقعد/بتقعد"); a rule matches when any spelling appears in the
+ * script. `guidance` is a short hint such as a romanization ("Gal").
+ */
+export interface DialectRule {
+  id: string;
+  word: string;
+  kind: DialectRuleKind;
+  guidance: string;
+  enabled: boolean;
+}
+
+export const DEFAULT_DIALECT_RULES: DialectRule[] = [
+  { id: 'qaf-gal', word: 'قال', kind: 'qaf-g', guidance: 'Gal', enabled: true },
+  { id: 'qaf-gaid', word: 'قاعد', kind: 'qaf-g', guidance: "Ga'id", enabled: true },
+  { id: 'qaf-haggi', word: 'حقي', kind: 'qaf-g', guidance: 'Haggi', enabled: true },
+  { id: 'qaf-fog', word: 'فوق', kind: 'qaf-g', guidance: 'Fog', enabled: true },
+  { id: 'qaf-dagiga', word: 'دقيقة', kind: 'qaf-g', guidance: 'Dagiga', enabled: true },
+  { id: 'qaf-yag3ud', word: 'يقعد/بتقعد/بقعد', kind: 'qaf-g', guidance: "Yag'ud", enabled: true },
+  { id: 'formal-quran', word: 'القرآن', kind: 'qaf-formal', guidance: '', enabled: true },
+  { id: 'formal-qanun', word: 'القانون', kind: 'qaf-formal', guidance: '', enabled: true },
+  { id: 'formal-tiqniya', word: 'تقنية', kind: 'qaf-formal', guidance: '', enabled: true },
+  { id: 'jim-jineh', word: 'جنيه', kind: 'jim-soft', guidance: 'Jineh', enabled: true },
+  { id: 'jim-jayib', word: 'جايب', kind: 'jim-soft', guidance: 'Jayib', enabled: true },
+  { id: 'jim-jihaz', word: 'جهاز', kind: 'jim-soft', guidance: 'Jihaz', enabled: true },
+  { id: 'jim-jadid', word: 'جديد', kind: 'jim-soft', guidance: 'Jadid', enabled: true },
+];
+
+export const DIALECT_RULE_LABELS: Record<DialectRuleKind, string> = {
+  'qaf-g': 'ق → /g/',
+  'qaf-formal': 'ق → /q/ (Formal)',
+  'jim-soft': 'ج → /dʒ/',
+  custom: 'Custom',
+};
+
+export const MAX_RULE_WORD_CHARS = 60;
+export const MAX_RULE_GUIDANCE_CHARS = 120;
+
+/** Cleans rules from storage, an import or a request; a non-array gives the defaults. */
+export function sanitizeDialectRules(raw: unknown): DialectRule[] {
+  if (!Array.isArray(raw)) return DEFAULT_DIALECT_RULES;
+  const out: DialectRule[] = [];
+  const ids = new Set<string>();
+  for (const item of raw) {
+    if (out.length >= MAX_DIALECT_RULES) break;
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const word = typeof r.word === 'string' ? r.word.replace(/\s+/g, ' ').trim().slice(0, MAX_RULE_WORD_CHARS) : '';
+    if (!word) continue;
+    const kind = DIALECT_RULE_KINDS.includes(r.kind as DialectRuleKind) ? (r.kind as DialectRuleKind) : 'custom';
+    const guidance =
+      typeof r.guidance === 'string' ? r.guidance.replace(/\s+/g, ' ').trim().slice(0, MAX_RULE_GUIDANCE_CHARS) : '';
+    let id = typeof r.id === 'string' && r.id.trim() ? r.id.trim().slice(0, 40) : `rule-${out.length}`;
+    while (ids.has(id)) id = `${id}-${out.length}`;
+    ids.add(id);
+    out.push({ id, word, kind, guidance, enabled: r.enabled !== false });
+  }
+  return out;
+}
+
+/** Spellings listed in a rule's `word` field. */
+export function ruleSpellings(rule: Pick<DialectRule, 'word'>): string[] {
+  return rule.word
+    .split(/[/،,]/)
+    .map((w) => w.trim())
+    .filter(Boolean);
+}
+
+/** Enabled rules whose word appears in `text`. */
+export function matchDialectRules(text: string, rules: DialectRule[]): DialectRule[] {
+  return rules.filter((r) => r.enabled && ruleSpellings(r).some((w) => text.includes(w)));
+}
+
+/** English guidance for one rule, used in director notes and the style prompt. */
+export function describeDialectRule(rule: DialectRule): string {
+  const hint = rule.guidance.trim();
+  switch (rule.kind) {
+    case 'qaf-g':
+      return `Pronounce ق as hard /g/${hint ? ` ("${hint}")` : ''}`;
+    case 'qaf-formal':
+      return `Retain standard classical ق /q/${hint ? ` ("${hint}")` : ''}`;
+    case 'jim-soft':
+      return `Soft /dʒ/${hint ? ` ("${hint}")` : ''}, never hard G`;
+    default:
+      return hint || 'Follow the custom pronunciation note';
+  }
+}
+
 export interface StudioSettings {
   voiceName: VoiceName;
   model: TtsModelId;
@@ -42,6 +135,12 @@ export interface StudioSettings {
   naturalFillers: boolean;
   colloquialNumbers: boolean;
   lexicon: LexiconEntry[];
+  /** Two-voice dialogue: lines start with "Name: …". */
+  dialogueMode: boolean;
+  /** Voice for the second speaker in dialogue mode (the first uses voiceName). */
+  secondVoiceName: VoiceName;
+  /** Word-level pronunciation rules (editable on the Dialect Rules tab). */
+  dialectRules: DialectRule[];
 }
 
 export interface AudioCueTag {
@@ -83,6 +182,10 @@ export interface SavedTake {
   audioBase64: string;
   mimeType: string;
   createdAt: string;
+  /** Recorded in two-voice dialogue mode (subtitles drop the "Name:" labels). */
+  dialogue?: boolean;
+  /** For takes joined from a long project: each segment's text and place in the audio (seconds). */
+  regions?: { start: number; end: number; text: string }[];
 }
 
 export const DEFAULT_SCRIPT =
@@ -143,6 +246,9 @@ export const DEFAULT_SETTINGS: StudioSettings = {
   naturalFillers: false,
   colloquialNumbers: true,
   lexicon: DEFAULT_LEXICON,
+  dialogueMode: false,
+  secondVoiceName: 'Kore',
+  dialectRules: DEFAULT_DIALECT_RULES,
 };
 
 export interface SampleScript {
@@ -150,6 +256,8 @@ export interface SampleScript {
   title: string;
   subtitle: string;
   script: string;
+  /** Selecting this sample switches the studio into two-voice dialogue mode. */
+  dialogue?: boolean;
 }
 
 export const SAMPLE_SCRIPTS: SampleScript[] = [
@@ -179,6 +287,14 @@ export const SAMPLE_SCRIPTS: SampleScript[] = [
     subtitle: 'Bilingual Arabic & English studio flow',
     script:
       'يلا يا زول ركز معاي! [وقفة 0.5ث] السماعة دي فيها Noise Cancellation ممتاز شديد، [تنفس طبيعي] والبطارية بتقعد معاك 3 أيام كاملة، يعني قيمة حقيقية بسعر 450 جنيه.',
+  },
+  {
+    id: 'dialogue-podcast',
+    title: 'Two-voice podcast',
+    subtitle: 'Jamal & Sara · speaker labels',
+    dialogue: true,
+    script:
+      'جمال: أهلاً بيكم في بودكاست جمال فويس! [تنفس طبيعي] معاي الليلة سارة.\nسارة: أهلاً يا جمال، والله مبسوطة شديد إني معاكم.\nجمال: قولي لينا، شنو أكتر حاجة عجبتك في السماعة الجديدة؟\nسارة: [ضحكة خفيفة] بصراحة البطارية، بتقعد معاك 3 أيام كاملة.',
   },
 ];
 
@@ -398,30 +514,6 @@ export function normalizeColloquialNumbers(text: string): string {
   return result;
 }
 
-// No `g` flag: these are only used with .test(), and a global regex keeps
-// lastIndex between calls, which made every other analysis miss matches.
-const HARD_G_QAF_EXAMPLES: { word: RegExp; term: string; guidance: string }[] = [
-  { word: /قال\S*/, term: 'قال', guidance: 'Pronounce ق as hard /g/ ("Gal")' },
-  { word: /قاعد\S*/, term: 'قاعد', guidance: 'Pronounce ق as hard /g/ ("Ga\'id")' },
-  { word: /حقي\S*/, term: 'حقي', guidance: 'Pronounce ق as hard /g/ ("Haggi")' },
-  { word: /فوق/, term: 'فوق', guidance: 'Pronounce ق as hard /g/ ("Fog")' },
-  { word: /دقيقة/, term: 'دقيقة', guidance: 'Pronounce ق as hard /g/ ("Dagiga")' },
-  { word: /بقعد|بتقعد|يقعد/, term: 'يقعد/بتقعد', guidance: 'Pronounce ق as hard /g/' },
-];
-
-const FORMAL_QAF_EXCEPTIONS: { word: RegExp; term: string }[] = [
-  { word: /القرآن/, term: 'القرآن' },
-  { word: /القانون/, term: 'القانون' },
-  { word: /تقنية/, term: 'تقنية' },
-];
-
-const SOFT_J_EXAMPLES: { word: RegExp; term: string; guidance: string }[] = [
-  { word: /جنيه\S*/, term: 'جنيه', guidance: 'Soft /dʒ/ ("Jineh"), never hard G' },
-  { word: /جايب\S*/, term: 'جايب', guidance: 'Soft /dʒ/ ("Jayib")' },
-  { word: /جهاز\S*/, term: 'جهاز', guidance: 'Soft /dʒ/ ("Jihaz")' },
-  { word: /جديد\S*/, term: 'جديد', guidance: 'Soft /dʒ/ ("Jadid")' },
-];
-
 export function mapCuesForSpeech(text: string, useRichModelTokens: boolean): string {
   let out = text;
   if (useRichModelTokens) {
@@ -443,7 +535,8 @@ export function mapCuesForSpeech(text: string, useRichModelTokens: boolean): str
 export function buildStylePrompt(
   settings: StudioSettings,
   lexiconMatches: { source: string; pronunciation: string; count: number }[],
-  hasEmphasisCue: boolean
+  hasEmphasisCue: boolean,
+  ruleMatches: DialectRule[] = []
 ): string {
   const personaDescriptions: Record<PersonaPreset, string> = {
     'youtuber-tech':
@@ -500,6 +593,13 @@ export function buildStylePrompt(
     rules.push(`Custom Pronunciation Lexicon: ${pairs}.`);
   }
 
+  if (ruleMatches.length > 0 && settings.dialect !== 'msa-standard') {
+    const notes = ruleMatches
+      .map((r) => `"${ruleSpellings(r).join('/')}" -> ${describeDialectRule(r)}`)
+      .join('; ');
+    rules.push(`Word Pronunciation Rules: ${notes}.`);
+  }
+
   return rules.join(' ');
 }
 
@@ -536,34 +636,14 @@ export function analyzeScriptForStudio(
 
   // Phonetic director notes
   const phoneticNotes: PhoneticNote[] = [];
-  if (settings.dialect !== 'msa-standard') {
-    for (const item of HARD_G_QAF_EXAMPLES) {
-      if (item.word.test(originalText)) {
-        phoneticNotes.push({
-          term: item.term,
-          rule: 'ق → /g/',
-          guidance: item.guidance,
-        });
-      }
-    }
-    for (const item of FORMAL_QAF_EXCEPTIONS) {
-      if (item.word.test(originalText)) {
-        phoneticNotes.push({
-          term: item.term,
-          rule: 'ق → /q/ (Formal)',
-          guidance: 'Retain standard classical ق pronunciation',
-        });
-      }
-    }
-    for (const item of SOFT_J_EXAMPLES) {
-      if (item.word.test(originalText)) {
-        phoneticNotes.push({
-          term: item.term,
-          rule: 'ج → /dʒ/',
-          guidance: item.guidance,
-        });
-      }
-    }
+  const ruleMatches =
+    settings.dialect !== 'msa-standard' ? matchDialectRules(originalText, settings.dialectRules ?? []) : [];
+  for (const rule of ruleMatches) {
+    phoneticNotes.push({
+      term: ruleSpellings(rule).join('/'),
+      rule: DIALECT_RULE_LABELS[rule.kind],
+      guidance: describeDialectRule(rule),
+    });
   }
 
   // Prepare speech text
@@ -597,7 +677,7 @@ export function analyzeScriptForStudio(
   prepared = mapCuesForSpeech(prepared, useRichTokens);
 
   const hasEmphasisCue = originalText.includes('[تأكيد]');
-  const stylePrompt = buildStylePrompt(settings, lexiconMatches, hasEmphasisCue);
+  const stylePrompt = buildStylePrompt(settings, lexiconMatches, hasEmphasisCue, ruleMatches);
 
   const cleanWords = originalText
     .replace(/\[[^\]]+\]/g, ' ')
@@ -711,4 +791,56 @@ export function formatTimecode(seconds: number): string {
   const mins = Math.floor(whole / 60);
   const secs = whole % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+// ---------- Two-voice dialogue ----------
+
+export const MAX_DIALOGUE_SPEAKERS = 2;
+
+export interface DialogueTurn {
+  speaker: string;
+  text: string;
+}
+
+// "جمال: كلام" — a short name (≤ 3 words, no digits or brackets) before a colon.
+const SPEAKER_LINE = /^\s*([^\d:：\[\]\n]{1,24}?)\s*[:：]\s*(.*)$/;
+
+/** If `line` starts with "Name:", returns the name and the rest of the line. */
+export function splitSpeakerLine(line: string): { speaker: string; text: string } | null {
+  const m = SPEAKER_LINE.exec(line.trim());
+  const name = m?.[1].trim();
+  if (!m || !name || name.split(/\s+/).length > 3) return null;
+  return { speaker: name, text: m[2].trim() };
+}
+
+/**
+ * Parses "Name: line" dialogue. Lines without a name continue the previous
+ * speaker's turn; text before the first name is ignored.
+ */
+export function parseDialogue(script: string): DialogueTurn[] {
+  const turns: DialogueTurn[] = [];
+  for (const rawLine of script.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const labelled = splitSpeakerLine(line);
+    if (labelled) {
+      turns.push(labelled);
+    } else if (turns.length > 0) {
+      const last = turns[turns.length - 1];
+      last.text = last.text ? `${last.text} ${line}` : line;
+    }
+  }
+  return turns.filter((t) => t.text);
+}
+
+/** Speaker names in order of first appearance. */
+export function dialogueSpeakers(turns: DialogueTurn[]): string[] {
+  const order: string[] = [];
+  for (const t of turns) if (!order.includes(t.speaker)) order.push(t.speaker);
+  return order;
+}
+
+/** The voice each speaker gets: first speaker → voiceName, second → secondVoiceName. */
+export function voiceForSpeaker(speaker: string, order: string[], settings: StudioSettings): VoiceName {
+  return order.indexOf(speaker) === 1 ? settings.secondVoiceName : settings.voiceName;
 }

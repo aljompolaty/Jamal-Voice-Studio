@@ -35,12 +35,13 @@ export class TtsError extends Error {
 export async function requestSpeech(
   script: string,
   settings: StudioSettings,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  speakerOrder?: string[]
 ): Promise<SpeechResponse> {
   const response = await fetch('/api/tts/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ script, settings }),
+    body: JSON.stringify({ script, settings, speakerOrder }),
     signal,
   });
 
@@ -67,11 +68,51 @@ export async function requestSpeech(
   return payload as SpeechResponse;
 }
 
+export interface ConversionResult {
+  text: string;
+  model: string;
+  missingTags: string[];
+}
+
+/** Asks the server to rewrite `text` in Khartoum Sudanese colloquial. */
+export async function requestConversion(
+  text: string,
+  suggestCues: boolean,
+  signal?: AbortSignal
+): Promise<ConversionResult> {
+  const response = await fetch('/api/dialect/convert', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, suggestCues }),
+    signal,
+  });
+  let payload: Partial<ConversionResult> & { error?: string; code?: string; retryAfterSeconds?: number } = {};
+  try {
+    payload = await response.json();
+  } catch {
+    // Non-JSON error page; handled below.
+  }
+  if (!response.ok || typeof payload.text !== 'string') {
+    const headerRetry = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
+    throw new TtsError(
+      payload.error || 'Conversion failed.',
+      response.ok ? 502 : response.status,
+      payload.code || 'CONVERT_FAILED',
+      payload.retryAfterSeconds ?? (Number.isFinite(headerRetry) ? headerRetry : undefined)
+    );
+  }
+  return { text: payload.text, model: payload.model ?? '', missingTags: payload.missingTags ?? [] };
+}
+
 /** Turns a generation error into a message in the interface language. */
 export function localizeTtsError(err: unknown, t: Translations): string {
   if (err instanceof TtsError) {
     if (err.code === 'RATE_LIMITED' || err.code === 'UPSTREAM_RATE_LIMITED') return t.player.rateLimited;
     if (err.code === 'DAILY_LIMIT' || err.code === 'GLOBAL_DAILY_LIMIT') return t.player.dailyLimit;
+    if (err.code === 'CONVERT_FAILED') return t.convert.failed;
+    if (err.code === 'CONVERT_TOO_LONG') return t.convert.tooLong;
+    if (err.code === 'NO_SPEAKERS') return t.editor.noSpeakers;
+    if (err.code === 'TOO_MANY_SPEAKERS') return t.editor.tooManySpeakers.replace('{count}', '3+');
     return err.message;
   }
   return err instanceof Error ? err.message : 'Unexpected studio synthesis error.';

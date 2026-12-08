@@ -8,12 +8,16 @@ export const PARAGRAPH_GAP_MS = 750;
 export interface JoinInput {
   audioBase64: string;
   paragraphStart: boolean;
+  /** Script text of the segment; kept with its place in the joined audio for subtitles. */
+  text?: string;
 }
 
 export interface JoinedAudio {
   audioBase64: string;
   durationSeconds: number;
   peaks: number[];
+  /** Where each segment sits in the joined audio, in seconds. */
+  regions: { start: number; end: number; text: string }[];
 }
 
 /**
@@ -28,9 +32,19 @@ export function joinSegments(parts: JoinInput[]): JoinedAudio {
     const trimmed = trimSilence(audio, -45, 60);
     return trimmed.samples.length > 0 ? trimmed : audio;
   });
-  const joined = concatAudio(clips, (i) => (parts[i].paragraphStart ? PARAGRAPH_GAP_MS : SENTENCE_GAP_MS));
+  const gapMs = (i: number) => (parts[i].paragraphStart ? PARAGRAPH_GAP_MS : SENTENCE_GAP_MS);
+  const joined = concatAudio(clips, gapMs);
+  const regions: JoinedAudio['regions'] = [];
+  let cursor = 0;
+  clips.forEach((clip, i) => {
+    if (i > 0) cursor += Math.round((gapMs(i) / 1000) * clip.sampleRate);
+    const start = cursor / clip.sampleRate;
+    cursor += clip.samples.length;
+    regions.push({ start: Number(start.toFixed(3)), end: Number((cursor / clip.sampleRate).toFixed(3)), text: parts[i].text ?? '' });
+  });
   const wav = encodeWav16(joined);
   return {
+    regions,
     audioBase64: bytesToBase64(wav),
     durationSeconds: Number(durationSeconds(joined).toFixed(2)),
     peaks: extractWavPeaks(wav, 56).peaks,

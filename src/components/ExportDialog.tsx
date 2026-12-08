@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Loader2, X } from 'lucide-react';
+import { Captions, Download, Loader2, X } from 'lucide-react';
 import type { LoudnessPreset } from '../utils/audioMaster';
 import type { SavedTake } from '../utils/dialectEngine';
-import { downloadBytes } from '../utils/download';
+import { downloadBytes, downloadText } from '../utils/download';
 import {
   DEFAULT_EXPORT_OPTIONS,
+  exportSubtitles,
   exportTake,
   type ExportFormat,
   type ExportOptions,
@@ -87,6 +88,29 @@ export function ExportDialog({ take, onClose, t }: ExportDialogProps) {
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSubtitles = () => {
+    setMessage(null);
+    try {
+      const result = exportSubtitles(take, options);
+      if (result.count === 0) {
+        setMessage({ ok: false, text: t.player.exportSrtEmpty });
+        return;
+      }
+      // The BOM helps Windows tools read Arabic UTF-8 correctly.
+      downloadText(result.fileName, `\ufeff${result.text}`, 'application/x-subrip');
+      setMessage({
+        ok: true,
+        text: t.player.exportSrtDone.replace('{file}', result.fileName).replace('{count}', String(result.count)),
+        note: t.player.exportSrtHint,
+      });
+    } catch (err) {
+      setMessage({
+        ok: false,
+        text: `${t.player.exportError}${err instanceof Error ? ` (${err.message})` : ''}`,
+      });
     }
   };
 
@@ -198,7 +222,17 @@ export function ExportDialog({ take, onClose, t }: ExportDialogProps) {
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-end gap-2">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={handleSubtitles}
+            disabled={busy}
+            title={t.player.exportSrtHint}
+            className="me-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-sm font-medium text-slate-300 hover:text-slate-100 disabled:opacity-60"
+          >
+            <Captions className="h-4 w-4" aria-hidden="true" />
+            <span>{t.player.exportSrt}</span>
+          </button>
           <button
             type="button"
             onClick={onClose}

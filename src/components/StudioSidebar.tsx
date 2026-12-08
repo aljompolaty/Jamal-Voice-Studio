@@ -33,13 +33,52 @@ export function StudioSidebar({ settings, onChange, t }: StudioSidebarProps) {
         <p className="mt-0.5 text-xs text-slate-400">{t.sidebar.subtitle}</p>
       </div>
 
+      {/* Recording Type */}
+      <div>
+        <span className="block text-xs font-semibold text-slate-300">
+          {t.sidebar.recordingType}
+        </span>
+        <div
+          role="group"
+          aria-label={t.sidebar.recordingType}
+          className="mt-1.5 grid grid-cols-2 gap-1 rounded-lg border border-white/5 bg-[#0D1016] p-1"
+        >
+          {(
+            [
+              { id: false, label: t.sidebar.singleVoice },
+              { id: true, label: t.sidebar.dialogue },
+            ] as { id: boolean; label: string }[]
+          ).map((item) => {
+            const active = settings.dialogueMode === item.id;
+            return (
+              <button
+                key={String(item.id)}
+                type="button"
+                aria-pressed={active}
+                onClick={() => update('dialogueMode', item.id)}
+                className={`min-h-[36px] rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#1F2533] text-amber-400'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        {settings.dialogueMode && (
+          <p className="mt-1.5 text-xs text-slate-400">{t.sidebar.dialogueHint}</p>
+        )}
+      </div>
+
       {/* Voice Talent Selection */}
       <div>
         <label
           htmlFor="voice-talent-select"
           className="block text-xs font-semibold text-slate-300"
         >
-          {t.sidebar.voiceTalent}
+          {settings.dialogueMode ? t.sidebar.firstVoice : t.sidebar.voiceTalent}
         </label>
         <select
           id="voice-talent-select"
@@ -57,6 +96,32 @@ export function StudioSidebar({ settings, onChange, t }: StudioSidebarProps) {
           {t.voices[settings.voiceName].profile}
         </p>
       </div>
+
+      {settings.dialogueMode && (
+        <div>
+          <label
+            htmlFor="second-voice-select"
+            className="block text-xs font-semibold text-slate-300"
+          >
+            {t.sidebar.secondVoice}
+          </label>
+          <select
+            id="second-voice-select"
+            value={settings.secondVoiceName}
+            onChange={(e) => update('secondVoiceName', e.target.value as VoiceName)}
+            className="mt-1.5 w-full min-h-[40px] rounded-lg border border-white/10 bg-[#0D1016] px-3 py-2 text-sm font-medium text-slate-100 focus:border-amber-500 focus:outline-none"
+          >
+            {VOICE_TALENTS.map((voice) => (
+              <option key={voice.id} value={voice.id}>
+                {voice.name} — {t.voices[voice.id].register}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs text-slate-400">
+            {t.voices[settings.secondVoiceName].profile}
+          </p>
+        </div>
+      )}
 
       {/* Model Engine */}
       <div>

@@ -3,14 +3,13 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import {
-  analyzeScriptForStudio,
-  extractWavPeaks,
-} from './src/utils/dialectEngine.ts';
+import { extractWavPeaks } from './src/utils/dialectEngine.ts';
+import { TtsRequestError, buildTtsRequest } from './server/tts.ts';
 import { ensureWav } from './server/audio.ts';
 import { parseRetryAfterSeconds } from './server/retryAfter.ts';
 import { createRateLimiter, envInt } from './server/rateLimit.ts';
-import { MAX_SCRIPT_CHARS, sanitizeSettings } from './server/validation.ts';
+import { ConvertError, MAX_CONVERT_CHARS, convertToKhartoum } from './server/convert.ts';
+import { MAX_SCRIPT_CHARS, sanitizeSettings, sanitizeSpeakerOrder } from './server/validation.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,6 +51,14 @@ const ttsLimiter = createRateLimiter({
   globalDaily: envInt('TTS_DAILY_GLOBAL', 500),
 });
 
+// The text model is cheaper than TTS but still metered; keep it separate.
+const convertLimiter = createRateLimiter({
+  perClient: envInt('CONVERT_RATE_PER_MINUTE', 6),
+  windowMs: 60_000,
+  perClientDaily: envInt('CONVERT_DAILY_PER_CLIENT', 60),
+  globalDaily: envInt('CONVERT_DAILY_GLOBAL', 500),
+});
+
 async function startServer() {
   const app = express();
   // Cloud Run (and most hosts) sit behind one proxy hop; this makes req.ip the
@@ -67,9 +74,10 @@ async function startServer() {
 
   app.post('/api/tts/generate', ttsLimiter.middleware, async (req: Request, res: Response) => {
     try {
-      const { script, settings: rawSettings } = (req.body ?? {}) as {
+      const { script, settings: rawSettings, speakerOrder } = (req.body ?? {}) as {
         script?: unknown;
         settings?: unknown;
+        speakerOrder?: unknown;
       };
 
       if (typeof script !== 'string' || !script.trim()) {
@@ -99,32 +107,23 @@ async function startServer() {
       }
 
       const settings = sanitizeSettings(rawSettings);
-      const analysis = analyzeScriptForStudio(script, settings);
+      let request;
+      try {
+        request = buildTtsRequest(script, settings, sanitizeSpeakerOrder(speakerOrder));
+      } catch (err) {
+        if (err instanceof TtsRequestError) {
+          res.status(400).json({ error: err.message, code: err.code });
+          return;
+        }
+        throw err;
+      }
 
       const response = await ttsAi.models.generateContent({
         model: settings.model,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: analysis.preparedText,
-                speechMetadata: {
-                  style: analysis.stylePrompt,
-                },
-              },
-            ],
-          },
-        ],
+        contents: request.contents,
         config: {
           responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName: settings.voiceName,
-              },
-            },
-          },
+          speechConfig: request.speechConfig,
         },
       });
 
@@ -155,8 +154,8 @@ async function startServer() {
         durationSeconds,
         sampleRate,
         peaks,
-        preparedText: analysis.preparedText,
-        stylePrompt: analysis.stylePrompt,
+        preparedText: request.preparedText,
+        stylePrompt: request.stylePrompt,
         model: settings.model,
         voiceName: settings.voiceName,
       });
@@ -191,6 +190,38 @@ async function startServer() {
         code: isQuota ? 'UPSTREAM_RATE_LIMITED' : errorObj?.code || 'TTS_GENERATION_FAILED',
         ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
       });
+    }
+  });
+
+  app.post('/api/dialect/convert', convertLimiter.middleware, async (req: Request, res: Response) => {
+    const { text, suggestCues } = (req.body ?? {}) as { text?: unknown; suggestCues?: unknown };
+    if (typeof text !== 'string' || !text.trim()) {
+      res.status(400).json({ error: 'Please enter text to convert.', code: 'EMPTY_SCRIPT' });
+      return;
+    }
+    if (text.length > MAX_CONVERT_CHARS) {
+      res.status(400).json({
+        error: `Text exceeds the ${MAX_CONVERT_CHARS.toLocaleString('en-US')}-character conversion limit.`,
+        code: 'CONVERT_TOO_LONG',
+      });
+      return;
+    }
+    const ai = getTtsClient();
+    if (!ai) {
+      res.status(503).json({ error: 'Gemini API key is not configured.', code: 'MISSING_API_KEY' });
+      return;
+    }
+    try {
+      const result = await convertToKhartoum(ai, text, { suggestCues: suggestCues === true });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof ConvertError) {
+        console.error('Dialect conversion error:', err.message);
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      console.error('Dialect conversion error:', err);
+      res.status(500).json({ error: 'Unexpected conversion error.', code: 'CONVERT_FAILED' });
     }
   });
 

@@ -55,6 +55,9 @@ export interface Translations {
     hidePreview: string;
     normalizedLabel: string;
     detectedRulesLabel: string;
+    speakersLabel: string;
+    noSpeakers: string;
+    tooManySpeakers: string;
   };
   samples: Record<string, string>;
   cues: Record<string, { label: string; effect: string }>;
@@ -93,6 +96,10 @@ export interface Translations {
     exportDone: string;
     exportPeakLimited: string;
     exportError: string;
+    exportSrt: string;
+    exportSrtHint: string;
+    exportSrtDone: string;
+    exportSrtEmpty: string;
   };
   sidebar: {
     title: string;
@@ -113,6 +120,12 @@ export interface Translations {
     colloquialNumbersDesc: string;
     naturalFillers: string;
     naturalFillersDesc: string;
+    recordingType: string;
+    singleVoice: string;
+    dialogue: string;
+    dialogueHint: string;
+    firstVoice: string;
+    secondVoice: string;
   };
   voices: Record<VoiceName, { profile: string; register: string }>;
   dialects: Record<DialectMode, string>;
@@ -170,6 +183,26 @@ export interface Translations {
     card4Title: string;
     card4Body: string;
     loadCueBtn: string;
+    editorTitle: string;
+    editorHint: string;
+    colEnabled: string;
+    colWord: string;
+    colKind: string;
+    colGuidance: string;
+    wordPlaceholder: string;
+    guidancePlaceholder: string;
+    kindQafG: string;
+    kindQafFormal: string;
+    kindJimSoft: string;
+    kindCustom: string;
+    addRule: string;
+    deleteRule: string;
+    resetRules: string;
+    resetConfirm: string;
+    rulesCount: string;
+    rulesLimit: string;
+    rulesEmpty: string;
+    rulesFilter: string;
   };
   takes: {
     title: string;
@@ -212,6 +245,22 @@ export interface Translations {
     empty: string;
     dailyStop: string;
     takeTitlePrefix: string;
+  };
+  convert: {
+    button: string;
+    working: string;
+    suggestCues: string;
+    suggestCuesHint: string;
+    reviewTitle: string;
+    reviewHint: string;
+    original: string;
+    converted: string;
+    apply: string;
+    cancel: string;
+    missingTags: string;
+    modelUsed: string;
+    failed: string;
+    tooLong: string;
   };
 }
 
@@ -260,12 +309,16 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       hidePreview: 'Hide Phonetic Director Preview',
       normalizedLabel: 'Normalized Speech Text Sent to Model',
       detectedRulesLabel: 'Detected Khartoum Phonetic Rules',
+      speakersLabel: "Speakers",
+      noSpeakers: "No speakers found. Start lines with a name and a colon, e.g. جمال: أهلاً",
+      tooManySpeakers: "Only two speakers are supported; found {count}.",
     },
     samples: {
       'default-review': 'Tech Deal Review',
       'jamal-intro': 'Jamal Voice Intro',
       'khartoum-phonetics': 'Khartoum Phonetics',
       'lifestyle-promo': 'Lifestyle & Code-Switch',
+      'dialogue-podcast': "Two-voice podcast",
     },
     cues: {
       '[وقفة 0.5ث]': { label: 'Pause 0.5s', effect: 'Half-second studio silence' },
@@ -309,6 +362,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       exportDone: "Saved {file} · {seconds}s · level {from} → {to} LUFS",
       exportPeakLimited: "The target level could not be fully reached without distorting this recording, so it was raised as far as was safe.",
       exportError: "Could not export this take.",
+      exportSrt: "Subtitles (SRT)",
+      exportSrtHint: "Approximate timings, matched to the trim setting above. Check them in your video editor.",
+      exportSrtDone: "Saved {file} with {count} captions.",
+      exportSrtEmpty: "No text to subtitle in this take.",
     },
     sidebar: {
       title: 'Voice & Dialect Direction',
@@ -329,6 +386,12 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colloquialNumbersDesc: 'Convert 250 / 100% into spoken Sudanese forms',
       naturalFillers: 'Sudanese Conversational Fillers',
       naturalFillersDesc: 'Subtle يا جماعة / أسي / شديد when verbatim is off',
+      recordingType: "Recording type",
+      singleVoice: "One voice",
+      dialogue: "Two-voice dialogue",
+      dialogueHint: "Write each line as Name: text. The first name gets the first voice, the second name the second voice.",
+      firstVoice: "First speaker's voice",
+      secondVoice: "Second speaker's voice",
     },
     voices: {
       Fenrir: {
@@ -431,6 +494,26 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       card4Body:
         'Insert Arabic studio cue tags directly into your script to shape pauses, breaths, emphasis, and subtle warmth.',
       loadCueBtn: 'Load Cue Showcase',
+      editorTitle: "Pronunciation rules",
+      editorHint: "Rules that match words in your script are sent to the voice as director notes. Separate spellings with / (e.g. يقعد/بتقعد).",
+      colEnabled: "On",
+      colWord: "Word",
+      colKind: "Rule",
+      colGuidance: "Hint",
+      wordPlaceholder: "e.g. قريب",
+      guidancePlaceholder: "e.g. Gareeb",
+      kindQafG: "ق as hard g",
+      kindQafFormal: "Formal ق (q)",
+      kindJimSoft: "Soft ج (dʒ)",
+      kindCustom: "Custom note",
+      addRule: "Add rule",
+      deleteRule: "Delete rule {word}",
+      resetRules: "Restore defaults",
+      resetConfirm: "Replace all your rules with the default list?",
+      rulesCount: "{n} rules · {m} on",
+      rulesLimit: "Rule limit reached ({max}).",
+      rulesEmpty: "No rules yet. Add one above.",
+      rulesFilter: "Filter rules",
     },
     takes: {
       title: 'Recorded Studio Takes',
@@ -477,6 +560,22 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       dailyStop: "Stopped: today's generation limit was reached.",
       takeTitlePrefix: "Project",
     },
+    convert: {
+      button: "Convert to Khartoum",
+      working: "Converting…",
+      suggestCues: "Suggest cues",
+      suggestCuesHint: "Let the model add up to two cue tags where they sound natural",
+      reviewTitle: "Review the Khartoum version",
+      reviewHint: "Edit the result if needed, then apply it to replace your script.",
+      original: "Original",
+      converted: "Khartoum version",
+      apply: "Apply",
+      cancel: "Cancel",
+      missingTags: "These cues were dropped by the model: {tags}",
+      modelUsed: "Model: {model}",
+      failed: "The text model could not convert this script right now. Try again in a moment.",
+      tooLong: "Text is too long to convert at once (6,000 characters max).",
+    },
   },
   ar: {
     brandName: 'استوديو جمال للصوت',
@@ -522,12 +621,16 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       hidePreview: 'إخفاء التوجيه الصوتي',
       normalizedLabel: 'النص المجهز للإرسال إلى النموذج الصوتي',
       detectedRulesLabel: 'القواعد الصوتية السودانية المكتشفة',
+      speakersLabel: "المتحدثون",
+      noSpeakers: "لم يُعثر على متحدثين. ابدأ كل سطر باسم ثم نقطتين، مثل: جمال: أهلاً",
+      tooManySpeakers: "الحوار يدعم متحدثَين فقط؛ وُجد {count}.",
     },
     samples: {
       'default-review': 'مراجعة تقنية',
       'jamal-intro': 'مقدمة جمال فويس',
       'khartoum-phonetics': 'مخارج الخرطوم',
       'lifestyle-promo': 'إعلان ومصطلحات',
+      'dialogue-podcast': "بودكاست بصوتين",
     },
     cues: {
       '[وقفة 0.5ث]': { label: 'نصف ثانية صمت', effect: 'وقفة صمت لنصف ثانية' },
@@ -571,6 +674,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       exportDone: "حُفظ {file} · {seconds} ث · المستوى {from} ← {to} LUFS",
       exportPeakLimited: "تعذّر بلوغ المستوى المطلوب كاملاً دون تشويه هذا التسجيل، فرُفع إلى أقصى حد آمن.",
       exportError: "تعذّر تصدير هذا التسجيل.",
+      exportSrt: "ترجمة SRT",
+      exportSrtHint: "توقيت تقريبي يطابق خيار قص الصمت أعلاه. راجعه في برنامج المونتاج.",
+      exportSrtDone: "تم حفظ {file} وفيه {count} سطر ترجمة.",
+      exportSrtEmpty: "لا يوجد نص لترجمته في هذا التسجيل.",
     },
     sidebar: {
       title: 'توجيه الصوت واللهجة',
@@ -591,6 +698,12 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colloquialNumbersDesc: 'تحويل الأرقام مثل 250 و100% إلى نطق دارجي طبيعي',
       naturalFillers: 'لزمات سودانية تلقائية',
       naturalFillersDesc: 'إدراج يا جماعة / أسي / شديد عند إيقاف الالتزام الحرفي',
+      recordingType: "نوع التسجيل",
+      singleVoice: "صوت واحد",
+      dialogue: "حوار بصوتين",
+      dialogueHint: "اكتب كل سطر بصيغة الاسم: الكلام. أول اسم يأخذ الصوت الأول، وثاني اسم يأخذ الصوت الثاني.",
+      firstVoice: "صوت المتحدث الأول",
+      secondVoice: "صوت المتحدث الثاني",
     },
     voices: {
       Fenrir: {
@@ -692,6 +805,26 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       card4Body:
         'أدرج وسوم التوجيه الصوتية مباشرة داخل النص للتحكم في الوقفات والتنفس والتأكيد والضحكة الخفيفة.',
       loadCueBtn: 'تجربة مثال الإشارات',
+      editorTitle: "قواعد النطق",
+      editorHint: "القواعد التي تطابق كلمات في نصك تُرسل للصوت كملاحظات إخراج. افصل بين أشكال الكلمة بـ / (مثل: يقعد/بتقعد).",
+      colEnabled: "مفعّلة",
+      colWord: "الكلمة",
+      colKind: "القاعدة",
+      colGuidance: "التلميح",
+      wordPlaceholder: "مثال: قريب",
+      guidancePlaceholder: "مثال: Gareeb",
+      kindQafG: "ق تُنطق g",
+      kindQafFormal: "ق فصحى (q)",
+      kindJimSoft: "ج معطّشة (dʒ)",
+      kindCustom: "ملاحظة مخصصة",
+      addRule: "أضف قاعدة",
+      deleteRule: "احذف قاعدة {word}",
+      resetRules: "استعادة الافتراضي",
+      resetConfirm: "هل تريد استبدال كل قواعدك بالقائمة الافتراضية؟",
+      rulesCount: "{n} قاعدة · {m} مفعّلة",
+      rulesLimit: "وصلت للحد الأقصى من القواعد ({max}).",
+      rulesEmpty: "لا توجد قواعد بعد. أضف واحدة من الأعلى.",
+      rulesFilter: "تصفية القواعد",
     },
     takes: {
       title: 'التسجيلات المحفوظة',
@@ -737,6 +870,22 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       empty: "أضف نصاً في الأعلى لتظهر مقاطعه.",
       dailyStop: "توقف التوليد: تم بلوغ حد اليوم.",
       takeTitlePrefix: "مشروع",
+    },
+    convert: {
+      button: "حوّل إلى خرطومي",
+      working: "جاري التحويل…",
+      suggestCues: "اقترح مؤثرات",
+      suggestCuesHint: "يسمح للنموذج بإضافة مؤثرَين كحد أقصى حيث يكون ذلك طبيعياً",
+      reviewTitle: "راجع النسخة الخرطومية",
+      reviewHint: "عدّل النتيجة إن احتجت، ثم اضغط «تطبيق» لتحل محل نصك.",
+      original: "النص الأصلي",
+      converted: "النسخة الخرطومية",
+      apply: "تطبيق",
+      cancel: "إلغاء",
+      missingTags: "حذف النموذج هذه المؤثرات: {tags}",
+      modelUsed: "النموذج: {model}",
+      failed: "تعذّر على النموذج تحويل النص الآن. حاول مرة أخرى بعد قليل.",
+      tooLong: "النص أطول من أن يُحوَّل دفعة واحدة (الحد 6000 حرف).",
     },
   },
 };
