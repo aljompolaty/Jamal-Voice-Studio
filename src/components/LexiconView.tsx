@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Download, Plus, Trash2, Upload } from 'lucide-react';
+import { downloadText } from '../utils/download';
+import { lexiconToCsv, lexiconToJson, mergeLexicon, parseLexiconFile } from '../utils/lexiconIO';
 import type { LexiconEntry } from '../utils/dialectEngine';
 import type { Translations } from '../utils/i18n';
 
@@ -20,6 +22,30 @@ export function LexiconView({
   const [pronunciation, setPronunciation] = useState('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [ioMessage, setIoMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  const handleImport = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const raw = parseLexiconFile(await file.text(), file.name);
+      const result = mergeLexicon(entries, raw);
+      onChange(result.entries);
+      setIoMessage({
+        ok: true,
+        text: t.lexicon.importResult
+          .replace('{added}', String(result.added))
+          .replace('{updated}', String(result.updated))
+          .replace('{skipped}', String(result.skipped)),
+      });
+    } catch {
+      setIoMessage({ ok: false, text: t.lexicon.importError });
+    }
+  };
 
   const handleAdd = (e: FormEvent) => {
     e.preventDefault();
@@ -74,6 +100,64 @@ export function LexiconView({
           {t.lexicon.activeCountSuffix}
         </span>
       </div>
+
+      {/* Import / Export */}
+      <section className="rounded-xl border border-white/10 bg-[#151922] p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-slate-50">{t.lexicon.ioTitle}</h2>
+            <p className="mt-1 text-xs text-slate-400">{t.lexicon.ioHint}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                downloadText(`jamal-voice-lexicon-${stamp()}.json`, lexiconToJson(entries), 'application/json')
+              }
+              disabled={entries.length === 0}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#0D1016] px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:border-amber-500/40 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <span>{t.lexicon.exportJson}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                downloadText(`jamal-voice-lexicon-${stamp()}.csv`, lexiconToCsv(entries), 'text/csv')
+              }
+              disabled={entries.length === 0}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#0D1016] px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:border-amber-500/40 disabled:opacity-40 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <span>{t.lexicon.exportCsv}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.lexicon.importFile}</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.csv,application/json,text/csv"
+              onChange={handleImport}
+              className="hidden"
+              data-testid="lexicon-import-input"
+            />
+          </div>
+        </div>
+        {ioMessage && (
+          <p
+            role="status"
+            className={`mt-3 text-xs ${ioMessage.ok ? 'text-emerald-300' : 'text-red-300'}`}
+          >
+            {ioMessage.text}
+          </p>
+        )}
+      </section>
 
       {/* Add Lexicon Rule Form */}
       <form

@@ -81,3 +81,12 @@ test('ensureWav leaves real WAV data untouched', () => {
   assert.equal(out.bytes, wav);
   assert.equal(out.mimeType, 'audio/wav');
 });
+
+test('parseRetryAfterSeconds reads Gemini quota errors', async () => {
+  const { parseRetryAfterSeconds } = await import('./retryAfter.ts');
+  const msg =
+    '{"error":{"code":429,"message":"Quota exceeded. Please retry in 28.378852633s.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"28s"}]}}';
+  assert.equal(parseRetryAfterSeconds(msg), 28);
+  assert.equal(parseRetryAfterSeconds('Please retry in 4.2s.'), 5);
+  assert.equal(parseRetryAfterSeconds('some other error'), undefined);
+});

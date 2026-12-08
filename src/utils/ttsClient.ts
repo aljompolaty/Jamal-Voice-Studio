@@ -1,0 +1,78 @@
+import type { StudioSettings, TtsModelId, VoiceName } from './dialectEngine.ts';
+import type { Translations } from './i18n.ts';
+
+export interface SpeechResponse {
+  audioBase64: string;
+  mimeType: string;
+  durationSeconds?: number;
+  sampleRate?: number;
+  peaks?: number[];
+  preparedText?: string;
+  stylePrompt?: string;
+  model?: TtsModelId;
+  voiceName?: VoiceName;
+}
+
+export class TtsError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly retryAfterSeconds?: number;
+
+  constructor(message: string, status: number, code: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = 'TtsError';
+    this.status = status;
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+
+  /** Quota/rate errors that clear up if we wait. */
+  get isRetryable(): boolean {
+    return this.status === 429 || (this.status === 503 && this.code !== 'MISSING_API_KEY');
+  }
+}
+
+export async function requestSpeech(
+  script: string,
+  settings: StudioSettings,
+  signal?: AbortSignal
+): Promise<SpeechResponse> {
+  const response = await fetch('/api/tts/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ script, settings }),
+    signal,
+  });
+
+  let payload: Partial<SpeechResponse> & {
+    error?: string;
+    code?: string;
+    retryAfterSeconds?: number;
+  } = {};
+  try {
+    payload = await response.json();
+  } catch {
+    // Non-JSON error page; handled below.
+  }
+
+  if (!response.ok || !payload.audioBase64) {
+    const headerRetry = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
+    throw new TtsError(
+      payload.error || 'Unable to synthesize speech for this script.',
+      response.ok ? 502 : response.status,
+      payload.code || 'TTS_GENERATION_FAILED',
+      payload.retryAfterSeconds ?? (Number.isFinite(headerRetry) ? headerRetry : undefined)
+    );
+  }
+  return payload as SpeechResponse;
+}
+
+/** Turns a generation error into a message in the interface language. */
+export function localizeTtsError(err: unknown, t: Translations): string {
+  if (err instanceof TtsError) {
+    if (err.code === 'RATE_LIMITED' || err.code === 'UPSTREAM_RATE_LIMITED') return t.player.rateLimited;
+    if (err.code === 'DAILY_LIMIT' || err.code === 'GLOBAL_DAILY_LIMIT') return t.player.dailyLimit;
+    return err.message;
+  }
+  return err instanceof Error ? err.message : 'Unexpected studio synthesis error.';
+}

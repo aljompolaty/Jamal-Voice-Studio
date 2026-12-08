@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { blendSpectrumBars, downsampleFrequencyBins } from '../utils/audioSpectrum';
 import { formatTimecode, type SavedTake } from '../utils/dialectEngine';
-import { downloadTake } from '../utils/download';
 import type { Translations } from '../utils/i18n';
 
 interface MasterAudioDockProps {
@@ -19,6 +18,7 @@ interface MasterAudioDockProps {
   error: string | null;
   onRetry: () => void;
   onDismissError: () => void;
+  onExport: (take: SavedTake) => void;
   estimatedSeconds: number;
   t: Translations;
 }
@@ -32,6 +32,7 @@ export function MasterAudioDock({
   error,
   onRetry,
   onDismissError,
+  onExport,
   estimatedSeconds,
   t,
 }: MasterAudioDockProps) {
@@ -205,7 +206,7 @@ export function MasterAudioDock({
   };
 
   const handleDownload = () => {
-    if (take) downloadTake(take);
+    if (take) onExport(take);
   };
 
   const progressRatio =
@@ -506,7 +507,7 @@ export function MasterAudioDock({
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#171B24] px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-[#1E2430] whitespace-nowrap shrink-0"
                 >
                   <Download className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                  <span>{t.actions.downloadWav}</span>
+                  <span>{t.player.exportOpen}</span>
                 </button>
               </div>
 
@@ -514,7 +515,7 @@ export function MasterAudioDock({
               <button
                 type="button"
                 onClick={handleDownload}
-                aria-label={t.actions.downloadWav}
+                aria-label={t.player.exportOpen}
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#171B24] text-amber-400 hover:bg-[#1E2430] md:hidden"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />

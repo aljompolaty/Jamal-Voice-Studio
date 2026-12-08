@@ -1,24 +1,22 @@
-import type { SavedTake } from './dialectEngine';
-
-function extensionFor(mimeType: string): string {
-  const type = mimeType.toLowerCase();
-  if (type.includes('mpeg') || type.includes('mp3')) return 'mp3';
-  if (type.includes('ogg')) return 'ogg';
-  return 'wav';
-}
-
-/** Saves a take's audio as a file named after its voice and id. */
-export function downloadTake(take: SavedTake): void {
-  const binary = atob(take.audioBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const mimeType = take.mimeType || 'audio/wav';
-  const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+/** Saves text (JSON, CSV, SRT…) as a file. */
+export function downloadText(fileName: string, text: string, mimeType: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: `${mimeType};charset=utf-8` }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `jamal-voice-${take.voiceName.toLowerCase()}-${take.id.slice(-6)}.${extensionFor(mimeType)}`;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** Saves raw bytes as a file. */
+export function downloadBytes(fileName: string, bytes: Uint8Array | Blob, mimeType: string): void {
+  const blob = bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
