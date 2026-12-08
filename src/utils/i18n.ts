@@ -1,0 +1,566 @@
+import type {
+  DialectMode,
+  EnergyPreset,
+  PacingPreset,
+  PersonaPreset,
+  VoiceName,
+} from './dialectEngine';
+
+export type AppLanguage = 'en' | 'ar';
+
+export function getTextDirection(lang: AppLanguage): 'ltr' | 'rtl' {
+  return lang === 'ar' ? 'rtl' : 'ltr';
+}
+
+export interface Translations {
+  brandName: string;
+  languageLabel: string;
+  switchToEnglish: string;
+  switchToArabic: string;
+  nav: {
+    studio: string;
+    rules: string;
+    lexicon: string;
+    takes: string;
+  };
+  actions: {
+    generate: string;
+    synthesizing: string;
+    resetDefaultScript: string;
+    downloadWav: string;
+    retrySynthesis: string;
+    openStudioBooth: string;
+    addLexiconRule: string;
+    testInStudio: string;
+    loadAndPlay: string;
+  };
+  booth: {
+    title: string;
+    subtitleKhartoum: string;
+    subtitleCondenser: string;
+    lexiconMatchSingular: string;
+    lexiconMatchPlural: string;
+  };
+  editor: {
+    label: string;
+    helper: string;
+    insertCue: string;
+    placeholder: string;
+    words: string;
+    chars: string;
+    runtimePrefix: string;
+    runtimeUnit: string;
+    inspectPreview: string;
+    hidePreview: string;
+    normalizedLabel: string;
+    detectedRulesLabel: string;
+  };
+  samples: Record<string, string>;
+  cues: Record<string, { label: string; effect: string }>;
+  player: {
+    title: string;
+    wavProfile: string;
+    zeroReverb: string;
+    estPrefix: string;
+    readyTitle: string;
+    readyDesc: string;
+    errorTitle: string;
+    synthesizingMsg: string;
+    pcmBadge: string;
+    playAria: string;
+    pauseAria: string;
+    restartAria: string;
+    scrubberAria: string;
+    speedGroupAria: string;
+    liveSpectrum: string;
+    dismissError: string;
+  };
+  sidebar: {
+    title: string;
+    subtitle: string;
+    voiceTalent: string;
+    speechEngine: string;
+    studioDesign: string;
+    fastLite: string;
+    studioDesignHint: string;
+    fastLiteHint: string;
+    dialectRuleset: string;
+    personaStyle: string;
+    energy: string;
+    pacing: string;
+    strictVerbatim: string;
+    strictVerbatimDesc: string;
+    colloquialNumbers: string;
+    colloquialNumbersDesc: string;
+    naturalFillers: string;
+    naturalFillersDesc: string;
+  };
+  voices: Record<VoiceName, { profile: string; register: string }>;
+  dialects: Record<DialectMode, string>;
+  personas: Record<PersonaPreset, string>;
+  energies: Record<EnergyPreset, string>;
+  pacings: Record<PacingPreset, string>;
+  lexicon: {
+    title: string;
+    subtitle: string;
+    activeCountPrefix: string;
+    activeCountOf: string;
+    activeCountSuffix: string;
+    addTitle: string;
+    sourceLabel: string;
+    sourcePlaceholder: string;
+    targetLabel: string;
+    targetPlaceholder: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    validationError: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    colActive: string;
+    colSource: string;
+    colSpoken: string;
+    colNotes: string;
+    colActions: string;
+    defaultNote: string;
+  };
+  rules: {
+    title: string;
+    subtitle: string;
+    card1Title: string;
+    card1Body: string;
+    card1Footer: string;
+    card2Title: string;
+    card2Row1Title: string;
+    card2Row1Desc: string;
+    card2Row2Title: string;
+    card2Row2Desc: string;
+    card2Row3Title: string;
+    card2Row3Desc: string;
+    card2Row4Title: string;
+    card2Row4Desc: string;
+    loadPhoneticsBtn: string;
+    card3Title: string;
+    card3Body: string;
+    card4Title: string;
+    card4Body: string;
+    loadCueBtn: string;
+  };
+  takes: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    searchAria: string;
+    allVoices: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    noMatches: string;
+  };
+}
+
+export const TRANSLATIONS: Record<AppLanguage, Translations> = {
+  en: {
+    brandName: 'Jamal Voice Studio',
+    languageLabel: 'Interface language',
+    switchToEnglish: 'English',
+    switchToArabic: 'العربية',
+    nav: {
+      studio: 'Studio',
+      rules: 'Dialect Rules',
+      lexicon: 'Lexicon',
+      takes: 'Takes',
+    },
+    actions: {
+      generate: 'Generate Voiceover',
+      synthesizing: 'Synthesizing...',
+      resetDefaultScript: 'Reset Default Script',
+      downloadWav: 'Download WAV',
+      retrySynthesis: 'Retry Synthesis',
+      openStudioBooth: 'Open Studio Booth',
+      addLexiconRule: 'Add Lexicon Rule',
+      testInStudio: 'Test in Studio',
+      loadAndPlay: 'Load & Play',
+    },
+    booth: {
+      title: 'Sudanese Arabic Voice Booth',
+      subtitleKhartoum: 'Khartoum Central Standard',
+      subtitleCondenser: 'Treated Condenser Booth',
+      lexiconMatchSingular: 'lexicon match',
+      lexiconMatchPlural: 'lexicon matches',
+    },
+    editor: {
+      label: 'Voiceover Script',
+      helper:
+        'Supports Arabic, Sudanese dialect phrasing, English code-switching, and inline vocal cue tags',
+      insertCue: 'Insert cue:',
+      placeholder: 'اكتب النص باللهجة السودانية أو العربية الفصحى...',
+      words: 'words',
+      chars: 'chars',
+      runtimePrefix: '~',
+      runtimeUnit: 's runtime',
+      inspectPreview: 'Inspect Phonetic Director Preview',
+      hidePreview: 'Hide Phonetic Director Preview',
+      normalizedLabel: 'Normalized Speech Text Sent to Model',
+      detectedRulesLabel: 'Detected Khartoum Phonetic Rules',
+    },
+    samples: {
+      'default-review': 'Tech Deal Review',
+      'jamal-intro': 'Jamal Voice Intro',
+      'khartoum-phonetics': 'Khartoum Phonetics',
+      'lifestyle-promo': 'Lifestyle & Code-Switch',
+    },
+    cues: {
+      '[وقفة 0.5ث]': { label: 'Pause 0.5s', effect: 'Half-second studio silence' },
+      '[تنفس طبيعي]': { label: 'Natural Breath', effect: 'Soft natural studio inhale' },
+      '[تأكيد]': { label: 'Emphasis', effect: 'Vocal emphasis on following phrase' },
+      '[ضحكة خفيفة]': { label: 'Subtle Chuckle', effect: 'Warm subtle studio chuckle' },
+    },
+    player: {
+      title: 'Master Output',
+      wavProfile: '24 kHz Mono WAV',
+      zeroReverb: 'Zero Room Reverb',
+      estPrefix: 'Est. ~',
+      readyTitle: 'Studio booth ready for synthesis',
+      readyDesc:
+        'Click Generate Voiceover above to synthesize your Sudanese Arabic script into a studio-quality WAV recording.',
+      errorTitle: 'Voice generation failed',
+      synthesizingMsg: 'Synthesizing Sudanese studio vocal performance...',
+      pcmBadge: '24kHz PCM',
+      playAria: 'Play studio audio',
+      pauseAria: 'Pause studio audio',
+      restartAria: 'Restart playback from beginning',
+      scrubberAria: 'Audio waveform scrubber',
+      speedGroupAria: 'Playback speed',
+      liveSpectrum: 'Live Spectrum',
+      dismissError: 'Dismiss',
+    },
+    sidebar: {
+      title: 'Voice & Dialect Direction',
+      subtitle: 'Khartoum acoustic profile and studio delivery parameters',
+      voiceTalent: 'Studio Voice Talent',
+      speechEngine: 'Speech Engine',
+      studioDesign: 'Studio Design',
+      fastLite: 'Fast Lite',
+      studioDesignHint: 'Supports breath and subtle chuckle vocal tags',
+      fastLiteHint: 'Low-latency standard speech synthesis',
+      dialectRuleset: 'Dialect Ruleset',
+      personaStyle: 'Persona & Delivery Style',
+      energy: 'Energy',
+      pacing: 'Pacing',
+      strictVerbatim: 'Strict Verbatim Fidelity',
+      strictVerbatimDesc: 'Read word-for-word without adding or paraphrasing',
+      colloquialNumbers: 'Colloquial Number Expansion',
+      colloquialNumbersDesc: 'Convert 250 / 100% into spoken Sudanese forms',
+      naturalFillers: 'Sudanese Conversational Fillers',
+      naturalFillersDesc: 'Subtle يا جماعة / أسي / شديد when verbatim is off',
+    },
+    voices: {
+      Fenrir: {
+        profile: 'Crisp Baritone · High presence',
+        register: 'Tech & Lifestyle Host',
+      },
+      Charon: {
+        profile: 'Warm Deep Studio · Grounded',
+        register: 'Documentary & Narrative',
+      },
+      Puck: {
+        profile: 'Bright Expressive · Energetic',
+        register: 'Youth & Promo',
+      },
+      Kore: {
+        profile: 'Clear Articulate · Balanced',
+        register: 'Studio Explainer',
+      },
+      Zephyr: {
+        profile: 'Smooth Mid-Range · Conversational',
+        register: 'Podcast & Dialogue',
+      },
+    },
+    dialects: {
+      'sudanese-khartoum': 'Sudanese Arabic (Khartoum / Central)',
+      'bilingual-mix': 'Sudanese + English Code-Switching',
+      'msa-standard': 'Modern Standard Arabic (Fusha)',
+    },
+    personas: {
+      'youtuber-tech': 'Charismatic Tech & Lifestyle YouTuber',
+      'podcast-host': 'Khartoum Podcast Host',
+      'studio-commercial': 'Crisp Studio Commercial',
+      'documentary-warm': 'Warm Documentary Narrator',
+    },
+    energies: {
+      dynamic: 'Dynamic High',
+      conversational: 'Conversational',
+      calm: 'Composed Calm',
+    },
+    pacings: {
+      '0.9x': '0.9x Deliberate',
+      '1.0x': '1.0x Natural',
+      '1.15x': '1.15x Energetic',
+    },
+    lexicon: {
+      title: 'Custom Pronunciation Lexicon',
+      subtitle:
+        'Override how brand names, Sudanese idioms, and currency terms are spoken during synthesis.',
+      activeCountPrefix: '',
+      activeCountOf: 'of',
+      activeCountSuffix: 'active rules',
+      addTitle: 'Add Pronunciation Override',
+      sourceLabel: 'Source Term (Script Text)',
+      sourcePlaceholder: 'e.g. جمال فويس',
+      targetLabel: 'Target Pronunciation',
+      targetPlaceholder: 'e.g. Jamal Voice',
+      notesLabel: 'Note (Optional)',
+      notesPlaceholder: 'e.g. Brand name in English',
+      validationError:
+        'Both the source Arabic/brand term and target pronunciation are required.',
+      emptyTitle: 'No pronunciation overrides configured',
+      emptyDesc:
+        'Add a term above to customize how brand names or dialect phrases are spoken.',
+      colActive: 'Active',
+      colSource: 'Source Term',
+      colSpoken: 'Spoken As',
+      colNotes: 'Notes',
+      colActions: 'Actions',
+      defaultNote: 'Custom override',
+    },
+    rules: {
+      title: 'Sudanese Arabic Dialect Specification',
+      subtitle:
+        'Khartoum and Central Standard phonetic direction rules baked into every Jamal Voice Studio synthesis call.',
+      card1Title: '01. Base Studio Acoustic Profile',
+      card1Body:
+        'Every take directs the voice talent as a human performer inside an acoustically treated studio booth with a crisp condenser microphone, natural presence boost, and zero room reverb.',
+      card1Footer: '24 kHz mono PCM · Natural breath pacing · No robotic cadence',
+      card2Title: '02. Khartoum Consonant & Vowel Matrix',
+      card2Row1Title: 'Everyday ق → /g/ (Hard G)',
+      card2Row1Desc: "قال (Gal) · قاعد (Ga'id) · حقي (Haggi)",
+      card2Row2Title: 'Formal ق → /q/ (Retained)',
+      card2Row2Desc: 'القرآن · القانون · تقنية',
+      card2Row3Title: 'Letter ج → /dʒ/ (Soft J)',
+      card2Row3Desc: 'جنيه (Jineh) · جايب · جهاز — never hard G',
+      card2Row4Title: 'ث / ذ / ظ Natural Shifts',
+      card2Row4Desc: 'ثلاثة ← تلاتة · هذا ← دا · نظيف ← نضيف',
+      loadPhoneticsBtn: 'Load Phonetics Example',
+      card3Title: '03. Colloquial Numbers, Currency & English',
+      card3Body:
+        'Digits and percentages automatically normalize into spoken Sudanese forms before synthesis while preserving English product names in the exact same vocal timbre.',
+      card4Title: '04. Studio Vocal Cue Directives',
+      card4Body:
+        'Insert Arabic studio cue tags directly into your script to shape pauses, breaths, emphasis, and subtle warmth.',
+      loadCueBtn: 'Load Cue Showcase',
+    },
+    takes: {
+      title: 'Recorded Studio Takes',
+      subtitle:
+        'Recently synthesized takes stored locally in your browser for quick playback, comparison, and WAV export.',
+      searchPlaceholder: 'Search takes...',
+      searchAria: 'Search recorded takes',
+      allVoices: 'All Voices',
+      emptyTitle: 'No recorded takes yet',
+      emptyDesc:
+        'Generate your first Sudanese Arabic voiceover in the Studio to see saved takes here.',
+      noMatches: 'No takes match your search filter.',
+    },
+  },
+  ar: {
+    brandName: 'استوديو جمال للصوت',
+    languageLabel: 'لغة الواجهة',
+    switchToEnglish: 'English',
+    switchToArabic: 'العربية',
+    nav: {
+      studio: 'الاستوديو',
+      rules: 'قواعد اللهجة',
+      lexicon: 'القاموس',
+      takes: 'التسجيلات',
+    },
+    actions: {
+      generate: 'توليد الصوت',
+      synthesizing: 'جاري التوليد...',
+      resetDefaultScript: 'استعادة النص الافتراضي',
+      downloadWav: 'تحميل WAV',
+      retrySynthesis: 'إعادة المحاولة',
+      openStudioBooth: 'فتح الاستوديو',
+      addLexiconRule: 'إضافة قاعدة نطق',
+      testInStudio: 'تجربة في الاستوديو',
+      loadAndPlay: 'تحميل وتشغيل',
+    },
+    booth: {
+      title: 'غرفة تسجيل اللهجة السودانية',
+      subtitleKhartoum: 'لهجة الخرطوم والوسط القياسية',
+      subtitleCondenser: 'استوديو معزول بميكروفون مكثف',
+      lexiconMatchSingular: 'تطابق في القاموس',
+      lexiconMatchPlural: 'تطابقات في القاموس',
+    },
+    editor: {
+      label: 'نص التعليق الصوتي',
+      helper:
+        'يدعم العربية، واللهجة السودانية، والمصطلحات الإنجليزية، وإشارات الأداء الصوتي',
+      insertCue: 'إدراج إشارة:',
+      placeholder: 'اكتب النص باللهجة السودانية أو العربية الفصحى...',
+      words: 'كلمة',
+      chars: 'حرف',
+      runtimePrefix: '≈',
+      runtimeUnit: 'ث تقديرياً',
+      inspectPreview: 'معاينة التوجيه الصوتي',
+      hidePreview: 'إخفاء التوجيه الصوتي',
+      normalizedLabel: 'النص المجهز للإرسال إلى النموذج الصوتي',
+      detectedRulesLabel: 'القواعد الصوتية السودانية المكتشفة',
+    },
+    samples: {
+      'default-review': 'مراجعة تقنية',
+      'jamal-intro': 'مقدمة جمال فويس',
+      'khartoum-phonetics': 'مخارج الخرطوم',
+      'lifestyle-promo': 'إعلان ومصطلحات',
+    },
+    cues: {
+      '[وقفة 0.5ث]': { label: 'نصف ثانية صمت', effect: 'وقفة صمت لنصف ثانية' },
+      '[تنفس طبيعي]': { label: 'شهيق خفيف', effect: 'نفس طبيعي هادئ' },
+      '[تأكيد]': { label: 'تشديد النبرة', effect: 'تأكيد صوتي على الجملة التالية' },
+      '[ضحكة خفيفة]': { label: 'ضحكة دافئة', effect: 'ضحكة استوديو خفيفة وطبيعية' },
+    },
+    player: {
+      title: 'المخرج الصوتي النهائي',
+      wavProfile: 'WAV أحادي 24 كيلوهرتز',
+      zeroReverb: 'بدون صدى غرفة',
+      estPrefix: 'تقديري ≈',
+      readyTitle: 'غرفة التسجيل جاهزة للتوليد',
+      readyDesc:
+        'اضغط على توليد الصوت في الأعلى لتحويل النص السوداني إلى تسجيل استوديو نقي بصيغة WAV.',
+      errorTitle: 'تعذر توليد الصوت',
+      synthesizingMsg: 'جاري توليد الأداء الصوتي باللهجة السودانية...',
+      pcmBadge: '24kHz PCM',
+      playAria: 'تشغيل الصوت',
+      pauseAria: 'إيقاف مؤقت',
+      restartAria: 'إعادة التشغيل من البداية',
+      scrubberAria: 'شريط تمرير الموجة الصوتية',
+      speedGroupAria: 'سرعة التشغيل',
+      liveSpectrum: 'الطيف الحي',
+      dismissError: 'إغلاق',
+    },
+    sidebar: {
+      title: 'توجيه الصوت واللهجة',
+      subtitle: 'إعدادات الأداء الصوتي وخصائص لهجة الخرطوم',
+      voiceTalent: 'المؤدي الصوتي',
+      speechEngine: 'محرك التوليد',
+      studioDesign: 'تصميم استوديو',
+      fastLite: 'توليد سريع',
+      studioDesignHint: 'يدعم إشارات التنفس والضحكة الخفيفة وتصميم النبرة',
+      fastLiteHint: 'توليد صوتي قياسي منخفض التأخير',
+      dialectRuleset: 'نظام اللهجة',
+      personaStyle: 'الشخصية وأسلوب الإلقاء',
+      energy: 'الحماس والطاقة',
+      pacing: 'سرعة الإلقاء',
+      strictVerbatim: 'الالتزام الحرفي بالنص',
+      strictVerbatimDesc: 'قراءة النص كلمة بكلمة دون إضافة أو إعادة صياغة',
+      colloquialNumbers: 'نطق الأرقام باللهجة السودانية',
+      colloquialNumbersDesc: 'تحويل الأرقام مثل 250 و100% إلى نطق دارجي طبيعي',
+      naturalFillers: 'لزمات سودانية تلقائية',
+      naturalFillersDesc: 'إدراج يا جماعة / أسي / شديد عند إيقاف الالتزام الحرفي',
+    },
+    voices: {
+      Fenrir: {
+        profile: 'باريتون نقي · حضور قوي',
+        register: 'مقدم تقنية ولايف ستايل',
+      },
+      Charon: {
+        profile: 'صوت عميق دافئ · رصين',
+        register: 'وثائقي وسردي',
+      },
+      Puck: {
+        profile: 'مشرق ومعبّر · حيوي',
+        register: 'شبابي وإعلاني',
+      },
+      Kore: {
+        profile: 'واضح المخارج · متزن',
+        register: 'شروحات الاستوديو',
+      },
+      Zephyr: {
+        profile: 'سلس ومتوسط · حواري',
+        register: 'بودكاست وحوارات',
+      },
+    },
+    dialects: {
+      'sudanese-khartoum': 'العربية السودانية (الخرطوم / الوسط)',
+      'bilingual-mix': 'سوداني + مصطلحات إنجليزية مدمجة',
+      'msa-standard': 'العربية الفصحى القياسية',
+    },
+    personas: {
+      'youtuber-tech': 'يوتيوبر تقنية ولايف ستايل كاريزمي',
+      'podcast-host': 'مقدم بودكاست سوداني',
+      'studio-commercial': 'تعليق إعلاني احترافي',
+      'documentary-warm': 'راوي وثائقي دافئ',
+    },
+    energies: {
+      dynamic: 'حماسي مرتفع',
+      conversational: 'حواري طبيعي',
+      calm: 'هادئ ومتزن',
+    },
+    pacings: {
+      '0.9x': '0.9x متأنٍ',
+      '1.0x': '1.0x طبيعي',
+      '1.15x': '1.15x سريع',
+    },
+    lexicon: {
+      title: 'قاموس النطق المخصص',
+      subtitle:
+        'تحكّم في طريقة نطق أسماء العلامات التجارية والعملات والمفردات السودانية أثناء التوليد.',
+      activeCountPrefix: 'مفعّل',
+      activeCountOf: 'من',
+      activeCountSuffix: 'قواعد',
+      addTitle: 'إضافة قاعدة نطق جديدة',
+      sourceLabel: 'الكلمة في النص',
+      sourcePlaceholder: 'مثال: جمال فويس',
+      targetLabel: 'النطق المطلوب',
+      targetPlaceholder: 'مثال: Jamal Voice',
+      notesLabel: 'ملاحظة (اختياري)',
+      notesPlaceholder: 'مثال: نطق اسم العلامة بالإنجليزية',
+      validationError: 'يرجى إدخال الكلمة الأصلية والنطق المطلوب معاً.',
+      emptyTitle: 'لا توجد قواعد نطق مخصصة حالياً',
+      emptyDesc:
+        'أضف كلمة في الأعلى لتحديد طريقة نطق الأسماء أو المصطلحات الخاصة.',
+      colActive: 'مفعل',
+      colSource: 'الكلمة في النص',
+      colSpoken: 'النطق المطلوب',
+      colNotes: 'ملاحظات',
+      colActions: 'إجراءات',
+      defaultNote: 'تخصيص نطق',
+    },
+    rules: {
+      title: 'مواصفات اللهجة السودانية القياسية',
+      subtitle:
+        'قواعد المخارج الصوتية لوسط السودان والخرطوم المدمجة تلقائياً في كل عملية توليد صوتي.',
+      card1Title: '٠١. جودة الاستوديو الصوتية',
+      card1Body:
+        'يتم توجيه الأداء الصوتي كبشر طبيعي داخل غرفة معزولة صوتياً مع ميكروفون مكثف نقي، وتعزيز حضور واضح بدون أي صدى غرفة أو نبرة آلية.',
+      card1Footer: 'WAV أحادي 24 كيلوهرتز · تنفس طبيعي · إلقاء بشري متدفق',
+      card2Title: '٠٢. مخارج الحروف في لهجة الخرطوم',
+      card2Row1Title: 'القاف اليومية ← /g/ (جيم قاهرية)',
+      card2Row1Desc: "قال (Gal) · قاعد (Ga'id) · حقي (Haggi)",
+      card2Row2Title: 'القاف الفصحى ← /q/ (محفوظة)',
+      card2Row2Desc: 'القرآن · القانون · تقنية',
+      card2Row3Title: 'حرف الجيم ← /dʒ/ (جيم معطشة دائماً)',
+      card2Row3Desc: 'جنيه (Jineh) · جايب · جهاز — لا تُنطق G صلبة أبداً',
+      card2Row4Title: 'إبدال ث / ذ / ظ الطبيعي',
+      card2Row4Desc: 'ثلاثة ← تلاتة · هذا ← دا · نظيف ← نضيف',
+      loadPhoneticsBtn: 'تجربة مثال المخارج',
+      card3Title: '٠٣. الأرقام الدارجية والعملة والإنجليزية',
+      card3Body:
+        'تُحوّل الأرقام والنسب المئوية تلقائياً إلى الصيغة السودانية المنطوقة مع الحفاظ على نطق الكلمات الإنجليزية بسلاسة في نفس الطبقة الصوتية.',
+      card4Title: '٠٤. إشارات الأداء الصوتي داخل النص',
+      card4Body:
+        'أدرج وسوم التوجيه الصوتية مباشرة داخل النص للتحكم في الوقفات والتنفس والتأكيد والضحكة الخفيفة.',
+      loadCueBtn: 'تجربة مثال الإشارات',
+    },
+    takes: {
+      title: 'التسجيلات المحفوظة',
+      subtitle:
+        'التسجيلات الصوتية المولدة حديثاً محفوظة محلياً في متصفحك لإعادة الاستماع والمقارنة وتحميل WAV.',
+      searchPlaceholder: 'ابحث في التسجيلات...',
+      searchAria: 'البحث في التسجيلات المحفوظة',
+      allVoices: 'كل الأصوات',
+      emptyTitle: 'لا توجد تسجيلات محفوظة بعد',
+      emptyDesc:
+        'قم بتوليد أول مقطع صوتي باللهجة السودانية في الاستوديو ليظهر هنا.',
+      noMatches: 'لا توجد تسجيلات مطابقة لنتيجة البحث.',
+    },
+  },
+};

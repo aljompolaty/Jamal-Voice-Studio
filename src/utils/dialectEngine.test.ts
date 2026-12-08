@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_SCRIPT,
+  DEFAULT_SETTINGS,
+  analyzeScriptForStudio,
+  extractWavPeaks,
+  formatTimecode,
+  normalizeColloquialNumbers,
+  numberToSudaneseArabic,
+} from './dialectEngine';
+
+test('numberToSudaneseArabic converts Sudanese numbers accurately', () => {
+  assert.equal(numberToSudaneseArabic(0), 'صفر');
+  assert.equal(numberToSudaneseArabic(3), 'تلاتة');
+  assert.equal(numberToSudaneseArabic(11), 'حداشر');
+  assert.equal(numberToSudaneseArabic(100), 'مية');
+  assert.equal(numberToSudaneseArabic(250), 'ميتين وخمسين');
+  assert.equal(numberToSudaneseArabic(1000), 'ألف');
+  assert.equal(numberToSudaneseArabic(11000), 'حداشر ألف');
+});
+
+test('normalizeColloquialNumbers handles currency and percentages in default script', () => {
+  const out = normalizeColloquialNumbers(DEFAULT_SCRIPT);
+  assert.ok(out.includes('ميتين وخمسين جنيه'));
+  assert.ok(out.includes('مية في المية'));
+});
+
+test('analyzeScriptForStudio applies custom lexicon and cue tags', () => {
+  const script =
+    'أهلاً في جمال فويس [وقفة 0.5ث] [تنفس طبيعي] السعر 250 جنيه بنسبة 100% [ضحكة خفيفة]';
+  const analysis = analyzeScriptForStudio(script, DEFAULT_SETTINGS);
+
+  assert.ok(analysis.preparedText.includes('Jamal Voice'));
+  assert.ok(analysis.preparedText.includes('<breath>'));
+  assert.ok(analysis.preparedText.includes('<laugh>'));
+  assert.ok(analysis.preparedText.includes('ميتين وخمسين جنيه'));
+  assert.ok(analysis.preparedText.includes('مية في المية'));
+  assert.equal(analysis.cueMatches.length, 3);
+  assert.ok(analysis.stylePrompt.includes('Jamal Voice'));
+  assert.ok(analysis.stylePrompt.includes('Sudanese Arabic'));
+});
+
+test('analyzeScriptForStudio detects Khartoum hard /g/ and formal ق exceptions', () => {
+  const script = 'صاحبي قال لي انت قاعد في تقنية الصوت والقانون؟';
+  const analysis = analyzeScriptForStudio(script, DEFAULT_SETTINGS);
+
+  const terms = analysis.phoneticNotes.map((n) => n.term);
+  assert.ok(terms.includes('قال'));
+  assert.ok(terms.includes('قاعد'));
+  assert.ok(terms.includes('تقنية'));
+  assert.ok(terms.includes('القانون'));
+});
+
+test('extractWavPeaks parses synthetic 16-bit WAV header and extracts normalized peaks', () => {
+  const sampleRate = 24000;
+  const numSamples = 2400; // 0.1s
+  const dataBytes = numSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+
+  // RIFF header
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataBytes, true);
+
+  for (let i = 0; i < numSamples; i++) {
+    const amp = i < 1200 ? 16000 : 4000;
+    view.setInt16(44 + i * 2, i % 2 === 0 ? amp : -amp, true);
+  }
+
+  const result = extractWavPeaks(new Uint8Array(buffer), 20);
+  assert.equal(result.sampleRate, 24000);
+  assert.equal(result.durationSeconds, 0.1);
+  assert.equal(result.peaks.length, 20);
+  assert.ok(result.peaks[0] > result.peaks[15]);
+});
+
+test('formatTimecode renders MM:SS consistently', () => {
+  assert.equal(formatTimecode(0), '00:00');
+  assert.equal(formatTimecode(9), '00:09');
+  assert.equal(formatTimecode(75), '01:15');
+});

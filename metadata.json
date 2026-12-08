@@ -1,0 +1,6 @@
+{
+  "name": "Jamal Voice Studio",
+  "description": "Sudanese Arabic AI voice studio featuring Khartoum dialect phonetics, custom pronunciation lexicon, vocal cue direction, and studio WAV synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
