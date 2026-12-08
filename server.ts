@@ -6,7 +6,7 @@ import { GoogleGenAI } from '@google/genai';
 import { extractWavPeaks } from './src/utils/dialectEngine.ts';
 import { TtsRequestError, buildTtsRequest } from './server/tts.ts';
 import { ensureWav } from './server/audio.ts';
-import { parseRetryAfterSeconds } from './server/retryAfter.ts';
+import { formatWait, isDailyQuotaError, parseRetryAfterSeconds, summarizeUpstreamError } from './server/retryAfter.ts';
 import { createRateLimiter, envInt } from './server/rateLimit.ts';
 import { ConvertError, MAX_CONVERT_CHARS, convertToKhartoum } from './server/convert.ts';
 import { MAX_SCRIPT_CHARS, sanitizeSettings, sanitizeSpeakerOrder } from './server/validation.ts';
@@ -174,20 +174,33 @@ async function startServer() {
       }
 
       const isQuota = status === 429 || rawMessage.includes('RESOURCE_EXHAUSTED');
+      const isDaily = isQuota && isDailyQuotaError(rawMessage);
       let retryAfterSeconds: number | undefined;
-      if (isQuota) {
+      let code = errorObj?.code || 'TTS_GENERATION_FAILED';
+      if (isDaily) {
+        retryAfterSeconds = parseRetryAfterSeconds(rawMessage, 2 * 86_400);
+        code = 'UPSTREAM_DAILY_LIMIT';
+        friendlyMessage = "Gemini's free daily quota for this speech model is used up.";
+        console.error(
+          `TTS: Gemini daily quota used up for ${(req.body as { settings?: { model?: string } })?.settings?.model ?? 'the model'}` +
+            (retryAfterSeconds ? `; resets in ${formatWait(retryAfterSeconds)}.` : '.')
+        );
+      } else if (isQuota) {
         friendlyMessage =
           'Rate limit or quota reached for speech synthesis. Please wait a moment and try again.';
         retryAfterSeconds = parseRetryAfterSeconds(rawMessage);
-        if (retryAfterSeconds !== undefined) {
-          res.setHeader('Retry-After', String(retryAfterSeconds));
-        }
+        code = 'UPSTREAM_RATE_LIMITED';
+        console.error(`TTS: Gemini rate limit (${summarizeUpstreamError(rawMessage)})`);
+      } else {
+        console.error(`TTS generation error (${status}): ${summarizeUpstreamError(rawMessage)}`);
+      }
+      if (retryAfterSeconds !== undefined) {
+        res.setHeader('Retry-After', String(retryAfterSeconds));
       }
 
-      console.error('TTS generation error:', errorObj);
       res.status(status).json({
         error: friendlyMessage,
-        code: isQuota ? 'UPSTREAM_RATE_LIMITED' : errorObj?.code || 'TTS_GENERATION_FAILED',
+        code,
         ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
       });
     }

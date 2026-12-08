@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Languages, Mic, RotateCcw } from 'lucide-react';
 import { DialectRulesView } from './components/DialectRulesView';
-import { localizeTtsError, requestSpeech } from './utils/ttsClient';
+import { errorRecovery, localizeTtsError, requestSpeech, type ErrorRecovery } from './utils/ttsClient';
 import { KhartoumConvert } from './components/KhartoumConvert';
 import { ExportDialog } from './components/ExportDialog';
 import { ProjectView } from './components/ProjectView';
@@ -100,6 +100,7 @@ export default function App() {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [errorAction, setErrorAction] = useState<ErrorRecovery>('retry');
   const [showDirectorInspector, setShowDirectorInspector] = useState(false);
   const [micImageFailed, setMicImageFailed] = useState(false);
 
@@ -200,10 +201,20 @@ export default function App() {
         ? t.editor.tooManySpeakers.replace('{count}', String(speakers.length))
         : null;
 
-  const handleGenerate = async () => {
+  const handleGenerate = () => runGeneration(settings);
+
+  /** Moves to the Fast model (its own daily quota) and generates again. */
+  const handleSwitchToFast = () => {
+    const next: StudioSettings = { ...settings, model: 'gemini-3.8-flash-lite-tts' };
+    setSettings(next);
+    void runGeneration(next);
+  };
+
+  const runGeneration = async (settings: StudioSettings) => {
     if (!script.trim() || isGenerating) return;
     if (dialogueProblem) {
       setGenerationError(dialogueProblem);
+      setErrorAction('retry');
       return;
     }
 
@@ -233,7 +244,8 @@ export default function App() {
 
       addTake(newTake);
     } catch (err: unknown) {
-      setGenerationError(localizeTtsError(err, t));
+      setGenerationError(localizeTtsError(err, t, settings.model));
+      setErrorAction(errorRecovery(err, settings.model));
     } finally {
       setIsGenerating(false);
     }
@@ -649,6 +661,8 @@ export default function App() {
         isGenerating={isGenerating}
         error={generationError}
         onRetry={handleGenerate}
+        errorAction={errorAction}
+        onSwitchToFast={handleSwitchToFast}
         onDismissError={() => setGenerationError(null)}
         onExport={setExportingTake}
         estimatedSeconds={analysis.estimatedSeconds}

@@ -90,3 +90,18 @@ test('parseRetryAfterSeconds reads Gemini quota errors', async () => {
   assert.equal(parseRetryAfterSeconds('Please retry in 4.2s.'), 5);
   assert.equal(parseRetryAfterSeconds('some other error'), undefined);
 });
+
+test('daily quota errors are told apart from per-minute limits and summarized for logs', async () => {
+  const { isDailyQuotaError, parseRetryAfterSeconds, summarizeUpstreamError, formatWait } = await import('./retryAfter.ts');
+  const daily =
+    '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan.\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 10, model: gemini-3.8-flash-tts, description: Generate content requests per day limit exceeded on Free Tier.","details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"40852s"}]}}';
+  assert.equal(isDailyQuotaError(daily), true);
+  assert.equal(isDailyQuotaError('{"error":{"code":429,"message":"Quota exceeded per minute"}}'), false);
+  assert.equal(parseRetryAfterSeconds(daily), 3600);
+  assert.equal(parseRetryAfterSeconds(daily, 2 * 86400), 40852);
+  assert.equal(formatWait(40852), '11h 21m');
+  assert.equal(formatWait(45), '1m');
+  const line = summarizeUpstreamError(daily);
+  assert.match(line, /^Quota exceeded for metric/);
+  assert.ok(line.length <= 220);
+});

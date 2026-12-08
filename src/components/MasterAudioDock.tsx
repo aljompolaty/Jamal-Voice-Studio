@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Zap,
   Download,
   Pause,
   Play,
@@ -11,12 +12,16 @@ import {
 import { blendSpectrumBars, downsampleFrequencyBins } from '../utils/audioSpectrum';
 import { formatTimecode, type SavedTake } from '../utils/dialectEngine';
 import type { Translations } from '../utils/i18n';
+import type { ErrorRecovery } from '../utils/ttsClient';
 
 interface MasterAudioDockProps {
   take: SavedTake | null;
   isGenerating: boolean;
   error: string | null;
   onRetry: () => void;
+  /** Which recovery button the error banner shows. */
+  errorAction: ErrorRecovery;
+  onSwitchToFast: () => void;
   onDismissError: () => void;
   onExport: (take: SavedTake) => void;
   estimatedSeconds: number;
@@ -31,6 +36,8 @@ export function MasterAudioDock({
   isGenerating,
   error,
   onRetry,
+  errorAction,
+  onSwitchToFast,
   onDismissError,
   onExport,
   estimatedSeconds,
@@ -247,20 +254,32 @@ export function MasterAudioDock({
                 className="h-4 w-4 shrink-0 text-red-400"
                 aria-hidden="true"
               />
-              <p className="truncate text-xs font-medium text-red-100 sm:text-sm">
+              <p className="break-words text-xs font-medium leading-relaxed text-red-100 sm:text-sm">
                 <span className="font-semibold">{t.player.errorTitle}: </span>
                 {error}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onRetry}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-red-400/40 bg-red-900/60 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800/70 whitespace-nowrap shrink-0"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.actions.retrySynthesis}</span>
-              </button>
+              {errorAction === 'switchToFast' && (
+                <button
+                  type="button"
+                  onClick={onSwitchToFast}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-500/25 whitespace-nowrap shrink-0"
+                >
+                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.actions.switchToFast}</span>
+                </button>
+              )}
+              {errorAction === 'retry' && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-red-400/40 bg-red-900/60 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800/70 whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.actions.retrySynthesis}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onDismissError}

@@ -70,3 +70,24 @@ test('dialogue keeps speaker voices across pieces', async () => {
   // The last piece only has Sara, who is the second speaker of the whole text → second voice.
   assert.equal(last.config.speechConfig.voiceConfig?.prebuiltVoiceConfig.voiceName, DEFAULT_SETTINGS.secondVoiceName);
 });
+
+test('a daily quota error stops at once with a clear code and the reset time', async () => {
+  const daily = Object.assign(
+    new Error(
+      '{"error":{"code":429,"message":"Quota exceeded for metric: generate_content_free_tier_requests, limit: 10. Generate content requests per day limit exceeded on Free Tier.","details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"},{"retryDelay":"40852s"}]}}'
+    ),
+    { status: 429 }
+  );
+  const { client, calls } = fakeClient(() => daily);
+  const waits: number[] = [];
+  await assert.rejects(
+    runVoiceJob(client, { ...base, text: 'أهلاً.' }, { sleep: async (ms) => void waits.push(ms) }),
+    (err: unknown) =>
+      err instanceof VoiceJobError &&
+      err.code === 'UPSTREAM_DAILY_LIMIT' &&
+      /resets in 11h 21m/.test(err.message) &&
+      /gemini-3\.8-flash-lite-tts/.test(err.message)
+  );
+  assert.equal(calls.length, 1);
+  assert.deepEqual(waits, []);
+});
