@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Play, Search, Trash2 } from 'lucide-react';
 import { formatTimecode, type SavedTake } from '../utils/dialectEngine';
+import { downloadTake } from '../utils/download';
 import type { AppLanguage, Translations } from '../utils/i18n';
 
 interface TakesHistoryViewProps {
@@ -37,24 +38,7 @@ export function TakesHistoryView({
     });
   }, [takes, query, voiceFilter]);
 
-  const handleDownload = (take: SavedTake) => {
-    const byteCharacters = atob(take.audioBase64);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) {
-      byteNumbers[i] = byteCharacters.charCodeAt(i);
-    }
-    const blob = new Blob([new Uint8Array(byteNumbers)], {
-      type: take.mimeType || 'audio/wav',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `jamal-voice-${take.voiceName.toLowerCase()}-${take.id.slice(0, 6)}.wav`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
+  const handleDownload = downloadTake;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

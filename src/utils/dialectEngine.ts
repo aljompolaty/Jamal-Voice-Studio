@@ -1,18 +1,27 @@
-export type VoiceName = 'Fenrir' | 'Charon' | 'Puck' | 'Kore' | 'Zephyr';
+// Allowed values, shared by the client and the server-side validator.
+export const VOICE_NAMES = ['Fenrir', 'Charon', 'Puck', 'Kore', 'Zephyr'] as const;
+export const TTS_MODEL_IDS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+export const DIALECT_MODES = ['sudanese-khartoum', 'msa-standard', 'bilingual-mix'] as const;
+export const PERSONA_PRESETS = [
+  'youtuber-tech',
+  'podcast-host',
+  'studio-commercial',
+  'documentary-warm',
+] as const;
+export const PACING_PRESETS = ['0.9x', '1.0x', '1.15x'] as const;
+export const ENERGY_PRESETS = ['dynamic', 'conversational', 'calm'] as const;
 
-export type TtsModelId = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
+export type VoiceName = (typeof VOICE_NAMES)[number];
 
-export type DialectMode = 'sudanese-khartoum' | 'msa-standard' | 'bilingual-mix';
+export type TtsModelId = (typeof TTS_MODEL_IDS)[number];
 
-export type PersonaPreset =
-  | 'youtuber-tech'
-  | 'podcast-host'
-  | 'studio-commercial'
-  | 'documentary-warm';
+export type DialectMode = (typeof DIALECT_MODES)[number];
 
-export type PacingPreset = '0.9x' | '1.0x' | '1.15x';
+export type PersonaPreset = (typeof PERSONA_PRESETS)[number];
 
-export type EnergyPreset = 'dynamic' | 'conversational' | 'calm';
+export type PacingPreset = (typeof PACING_PRESETS)[number];
+
+export type EnergyPreset = (typeof ENERGY_PRESETS)[number];
 
 export interface LexiconEntry {
   id: string;
@@ -260,33 +269,45 @@ const HUNDREDS_SUDANESE: Record<number, string> = {
   900: 'تسعمية',
 };
 
+const MAX_SPOKEN_NUMBER = 999_999_999;
+
+function scaleWord(
+  count: number,
+  one: string,
+  two: string,
+  plural: string,
+  singularAfterTen: string
+): string {
+  if (count === 1) return one;
+  if (count === 2) return two;
+  if (count >= 3 && count <= 10) {
+    return `${count === 10 ? 'عشرة' : ONES_SUDANESE[count]} ${plural}`;
+  }
+  return `${numberToSudaneseArabic(count)} ${singularAfterTen}`;
+}
+
 export function numberToSudaneseArabic(num: number): string {
   if (!Number.isFinite(num) || num < 0 || !Number.isInteger(num)) {
     return String(num);
   }
   if (num === 0) return 'صفر';
-  if (num > 99999) return String(num);
+  if (num > MAX_SPOKEN_NUMBER) return String(num);
 
-  const parts: string[] = [];
+  if (num >= 1_000_000) {
+    const millions = Math.floor(num / 1_000_000);
+    const rem = num % 1_000_000;
+    const head = scaleWord(millions, 'مليون', 'مليونين', 'ملايين', 'مليون');
+    return rem > 0 ? `${head} و${numberToSudaneseArabic(rem)}` : head;
+  }
 
   if (num >= 1000) {
     const thousands = Math.floor(num / 1000);
     const rem = num % 1000;
-    if (thousands === 1) {
-      parts.push('ألف');
-    } else if (thousands === 2) {
-      parts.push('ألفين');
-    } else if (thousands >= 3 && thousands <= 10) {
-      parts.push(`${thousands === 10 ? 'عشرة' : ONES_SUDANESE[thousands]} آلاف`);
-    } else {
-      parts.push(`${numberToSudaneseArabic(thousands)} ألف`);
-    }
-    if (rem > 0) {
-      parts.push(`و${numberToSudaneseArabic(rem)}`);
-    }
-    return parts.join(' ');
+    const head = scaleWord(thousands, 'ألف', 'ألفين', 'آلاف', 'ألف');
+    return rem > 0 ? `${head} و${numberToSudaneseArabic(rem)}` : head;
   }
 
+  const parts: string[] = [];
   const hundreds = Math.floor(num / 100) * 100;
   const remainder = num % 100;
 
@@ -314,42 +335,91 @@ export function numberToSudaneseArabic(num: number): string {
   return parts.join(' ').trim();
 }
 
-export function normalizeColloquialNumbers(text: string): string {
-  // Handle percentages first: e.g. 100% -> مية في المية
-  let result = text.replace(/(\d{1,5})\s*%/g, (_, digits: string) => {
-    const n = Number.parseInt(digits, 10);
-    return `${numberToSudaneseArabic(n)} في المية`;
-  });
+/** Converts Arabic-Indic (٠-٩) and Persian (۰-۹) digits and Arabic number marks to ASCII. */
+export function toWesternDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/(?<=\d)\u066B(?=\d)/g, '.') // Arabic decimal separator ٫
+    .replace(/(?<=\d)\u066C(?=\d)/g, ',') // Arabic thousands separator ٬
+    .replace(/\u066A/g, '%'); // Arabic percent sign ٪
+}
 
-  // Handle standalone integers (not inside Latin alphanumeric codes like USB3 or iPhone15)
-  result = result.replace(/(?<![A-Za-z0-9.])\d{1,5}(?![A-Za-z0-9.])/g, (match) => {
-    const n = Number.parseInt(match, 10);
-    return numberToSudaneseArabic(n);
-  });
+function speakDigitsOneByOne(digits: string): string {
+  return digits
+    .split('')
+    .map((d) => numberToSudaneseArabic(Number(d)))
+    .join(' ');
+}
+
+/** Speaks "250" or "2.5" in colloquial Sudanese Arabic. */
+function speakNumberToken(token: string): string {
+  const [intPart, fracPart] = token.split('.');
+  const whole = Number.parseInt(intPart, 10);
+  const wholeWords = numberToSudaneseArabic(whole);
+  if (!fracPart) return wholeWords;
+
+  const frac = fracPart.replace(/0+$/, '');
+  if (frac === '') return wholeWords;
+  if (frac === '5') return whole === 0 ? 'نص' : `${wholeWords} ونص`;
+  if (frac === '25') return whole === 0 ? 'ربع' : `${wholeWords} وربع`;
+  const fracWords =
+    frac.startsWith('0') || frac.length > 3
+      ? speakDigitsOneByOne(frac)
+      : numberToSudaneseArabic(Number.parseInt(frac, 10));
+  return `${wholeWords} فاصلة ${fracWords}`;
+}
+
+// A number that is not glued to Latin letters/digits (USB3, iPhone15, v1.2.3).
+const NOT_BEFORE = '(?<![A-Za-z0-9]|\\d[.,])';
+const NOT_AFTER = '(?![A-Za-z0-9]|[.,]\\d)';
+
+export function normalizeColloquialNumbers(text: string): string {
+  let result = toWesternDigits(text);
+
+  // Thousands separators: 11,000 -> 11000 (Arabic comma "،" is left alone).
+  result = result.replace(
+    new RegExp(`${NOT_BEFORE}\\d{1,3}(?:,\\d{3})+${NOT_AFTER}`, 'g'),
+    (m) => m.replace(/,/g, '')
+  );
+
+  // Percentages first: 100% -> مية في المية, 2.5% -> اتنين ونص في المية
+  result = result.replace(
+    new RegExp(`${NOT_BEFORE}(\\d{1,9}(?:\\.\\d{1,3})?)\\s*%`, 'g'),
+    (_, num: string) => `${speakNumberToken(num)} في المية`
+  );
+
+  // Remaining integers and decimals.
+  result = result.replace(
+    new RegExp(`${NOT_BEFORE}\\d{1,9}(?:\\.\\d{1,3})?${NOT_AFTER}`, 'g'),
+    (m) => speakNumberToken(m)
+  );
 
   return result;
 }
 
+// No `g` flag: these are only used with .test(), and a global regex keeps
+// lastIndex between calls, which made every other analysis miss matches.
 const HARD_G_QAF_EXAMPLES: { word: RegExp; term: string; guidance: string }[] = [
-  { word: /قال\S*/g, term: 'قال', guidance: 'Pronounce ق as hard /g/ ("Gal")' },
-  { word: /قاعد\S*/g, term: 'قاعد', guidance: 'Pronounce ق as hard /g/ ("Ga\'id")' },
-  { word: /حقي\S*/g, term: 'حقي', guidance: 'Pronounce ق as hard /g/ ("Haggi")' },
-  { word: /فوق/g, term: 'فوق', guidance: 'Pronounce ق as hard /g/ ("Fog")' },
-  { word: /دقيقة/g, term: 'دقيقة', guidance: 'Pronounce ق as hard /g/ ("Dagiga")' },
-  { word: /بقعد|بتقعد|يقعد/g, term: 'يقعد/بتقعد', guidance: 'Pronounce ق as hard /g/' },
+  { word: /قال\S*/, term: 'قال', guidance: 'Pronounce ق as hard /g/ ("Gal")' },
+  { word: /قاعد\S*/, term: 'قاعد', guidance: 'Pronounce ق as hard /g/ ("Ga\'id")' },
+  { word: /حقي\S*/, term: 'حقي', guidance: 'Pronounce ق as hard /g/ ("Haggi")' },
+  { word: /فوق/, term: 'فوق', guidance: 'Pronounce ق as hard /g/ ("Fog")' },
+  { word: /دقيقة/, term: 'دقيقة', guidance: 'Pronounce ق as hard /g/ ("Dagiga")' },
+  { word: /بقعد|بتقعد|يقعد/, term: 'يقعد/بتقعد', guidance: 'Pronounce ق as hard /g/' },
 ];
 
 const FORMAL_QAF_EXCEPTIONS: { word: RegExp; term: string }[] = [
-  { word: /القرآن/g, term: 'القرآن' },
-  { word: /القانون/g, term: 'القانون' },
-  { word: /تقنية/g, term: 'تقنية' },
+  { word: /القرآن/, term: 'القرآن' },
+  { word: /القانون/, term: 'القانون' },
+  { word: /تقنية/, term: 'تقنية' },
 ];
 
 const SOFT_J_EXAMPLES: { word: RegExp; term: string; guidance: string }[] = [
-  { word: /جنيه\S*/g, term: 'جنيه', guidance: 'Soft /dʒ/ ("Jineh"), never hard G' },
-  { word: /جايب\S*/g, term: 'جايب', guidance: 'Soft /dʒ/ ("Jayib")' },
-  { word: /جهاز\S*/g, term: 'جهاز', guidance: 'Soft /dʒ/ ("Jihaz")' },
-  { word: /جديد\S*/g, term: 'جديد', guidance: 'Soft /dʒ/ ("Jadid")' },
+  { word: /جنيه\S*/, term: 'جنيه', guidance: 'Soft /dʒ/ ("Jineh"), never hard G' },
+  { word: /جايب\S*/, term: 'جايب', guidance: 'Soft /dʒ/ ("Jayib")' },
+  { word: /جهاز\S*/, term: 'جهاز', guidance: 'Soft /dʒ/ ("Jihaz")' },
+  { word: /جديد\S*/, term: 'جديد', guidance: 'Soft /dʒ/ ("Jadid")' },
 ];
 
 export function mapCuesForSpeech(text: string, useRichModelTokens: boolean): string {

@@ -21,10 +21,15 @@ import {
   getTextDirection,
   type AppLanguage,
 } from './utils/i18n';
+import {
+  MAX_STORED_TAKES,
+  deleteTake as deleteStoredTake,
+  loadTakes,
+  saveTake,
+} from './utils/takeStore';
 
 const STORAGE_SCRIPT_KEY = 'jamal_voice_studio_script_v1';
 const STORAGE_SETTINGS_KEY = 'jamal_voice_studio_settings_v1';
-const STORAGE_TAKES_KEY = 'jamal_voice_studio_takes_v1';
 const STORAGE_LANG_KEY = 'jamal_voice_studio_lang_v1';
 const STUDIO_MIC_IMAGE = '/src/assets/images/studio_condenser_mic_1796737973645.jpg';
 
@@ -54,23 +59,13 @@ function loadSavedSettings(): StudioSettings {
   }
 }
 
-function loadSavedTakes(): SavedTake[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_TAKES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SavedTake[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 function loadSavedLang(): AppLanguage {
   try {
     const saved = localStorage.getItem(STORAGE_LANG_KEY);
-    return saved === 'ar' ? 'ar' : 'en';
+    // Arabic is the default for this Sudanese-first studio.
+    return saved === 'en' ? 'en' : 'ar';
   } catch {
-    return 'en';
+    return 'ar';
   }
 }
 
@@ -79,11 +74,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<StudioTab>('studio');
   const [script, setScript] = useState<string>(loadSavedScript);
   const [settings, setSettings] = useState<StudioSettings>(loadSavedSettings);
-  const [takes, setTakes] = useState<SavedTake[]>(loadSavedTakes);
-  const [activeTakeId, setActiveTakeId] = useState<string | null>(() => {
-    const initial = loadSavedTakes();
-    return initial.length > 0 ? initial[0].id : null;
-  });
+  const [takes, setTakes] = useState<SavedTake[]>([]);
+  const [activeTakeId, setActiveTakeId] = useState<string | null>(null);
+  const [storageFailed, setStorageFailed] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -122,16 +115,24 @@ export default function App() {
   }, [settings]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_TAKES_KEY, JSON.stringify(takes.slice(0, 8)));
-    } catch {
-      try {
-        localStorage.setItem(STORAGE_TAKES_KEY, JSON.stringify(takes.slice(0, 3)));
-      } catch {
-        // Ignore if storage unavailable
-      }
-    }
-  }, [takes]);
+    let cancelled = false;
+    loadTakes()
+      .then((stored) => {
+        if (cancelled) return;
+        // Keep any take generated while loading, then add the stored ones.
+        setTakes((prev) => {
+          const ids = new Set(prev.map((item) => item.id));
+          return [...prev, ...stored.filter((item) => !ids.has(item.id))];
+        });
+        setActiveTakeId((prev) => prev ?? stored[0]?.id ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setStorageFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const analysis = useMemo(
     () => analyzeScriptForStudio(script, settings),
@@ -183,6 +184,7 @@ export default function App() {
 
       const payload = (await response.json()) as {
         error?: string;
+        code?: string;
         audioBase64?: string;
         mimeType?: string;
         durationSeconds?: number;
@@ -193,8 +195,14 @@ export default function App() {
       };
 
       if (!response.ok || !payload.audioBase64) {
+        const localized =
+          payload.code === 'RATE_LIMITED'
+            ? t.player.rateLimited
+            : payload.code === 'DAILY_LIMIT' || payload.code === 'GLOBAL_DAILY_LIMIT'
+              ? t.player.dailyLimit
+              : null;
         throw new Error(
-          payload.error || 'Unable to synthesize speech for this script.'
+          localized || payload.error || 'Unable to synthesize speech for this script.'
         );
       }
 
@@ -214,8 +222,16 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
 
-      setTakes((prev) => [newTake, ...prev].slice(0, 12));
+      setTakes((prev) => [newTake, ...prev].slice(0, MAX_STORED_TAKES));
       setActiveTakeId(newTake.id);
+      saveTake(newTake)
+        .then((removed) => {
+          setStorageFailed(false);
+          if (removed.length > 0) {
+            setTakes((prev) => prev.filter((item) => !removed.includes(item.id)));
+          }
+        })
+        .catch(() => setStorageFailed(true));
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Unexpected studio synthesis error.';
@@ -243,6 +259,7 @@ export default function App() {
 
   const handleDeleteTake = (id: string) => {
     setTakes((prev) => prev.filter((item) => item.id !== id));
+    deleteStoredTake(id).catch(() => setStorageFailed(true));
     if (activeTakeId === id) {
       setActiveTakeId(null);
     }
@@ -306,6 +323,15 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {storageFailed && (
+          <p
+            role="status"
+            className="mb-4 rounded-lg border border-amber-500/30 bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-100"
+          >
+            {t.takes.storageWarning}
+          </p>
+        )}
 
         {activeTab === 'studio' && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">

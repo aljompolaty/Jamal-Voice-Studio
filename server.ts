@@ -4,13 +4,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import {
-  DEFAULT_SETTINGS,
   analyzeScriptForStudio,
   extractWavPeaks,
-  type StudioSettings,
-  type TtsModelId,
-  type VoiceName,
 } from './src/utils/dialectEngine.ts';
+import { ensureWav } from './server/audio.ts';
+import { createRateLimiter, envInt } from './server/rateLimit.ts';
+import { MAX_SCRIPT_CHARS, sanitizeSettings } from './server/validation.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,39 +43,19 @@ function getTtsClient(): GoogleGenAI | null {
   return cachedTtsClient;
 }
 
-const VALID_VOICES: VoiceName[] = ['Fenrir', 'Charon', 'Puck', 'Kore', 'Zephyr'];
-const VALID_MODELS: TtsModelId[] = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
-
-function sanitizeSettings(raw: Partial<StudioSettings> | undefined): StudioSettings {
-  return {
-    voiceName: VALID_VOICES.includes(raw?.voiceName as VoiceName)
-      ? (raw?.voiceName as VoiceName)
-      : DEFAULT_SETTINGS.voiceName,
-    model: VALID_MODELS.includes(raw?.model as TtsModelId)
-      ? (raw?.model as TtsModelId)
-      : DEFAULT_SETTINGS.model,
-    dialect: raw?.dialect ?? DEFAULT_SETTINGS.dialect,
-    persona: raw?.persona ?? DEFAULT_SETTINGS.persona,
-    pacing: raw?.pacing ?? DEFAULT_SETTINGS.pacing,
-    energy: raw?.energy ?? DEFAULT_SETTINGS.energy,
-    strictVerbatim:
-      typeof raw?.strictVerbatim === 'boolean'
-        ? raw.strictVerbatim
-        : DEFAULT_SETTINGS.strictVerbatim,
-    naturalFillers:
-      typeof raw?.naturalFillers === 'boolean'
-        ? raw.naturalFillers
-        : DEFAULT_SETTINGS.naturalFillers,
-    colloquialNumbers:
-      typeof raw?.colloquialNumbers === 'boolean'
-        ? raw.colloquialNumbers
-        : DEFAULT_SETTINGS.colloquialNumbers,
-    lexicon: Array.isArray(raw?.lexicon) ? raw.lexicon : DEFAULT_SETTINGS.lexicon,
-  };
-}
+// Limits for the paid TTS endpoint; override with environment variables.
+const ttsLimiter = createRateLimiter({
+  perClient: envInt('TTS_RATE_PER_MINUTE', 6),
+  windowMs: 60_000,
+  perClientDaily: envInt('TTS_DAILY_PER_CLIENT', 60),
+  globalDaily: envInt('TTS_DAILY_GLOBAL', 500),
+});
 
 async function startServer() {
   const app = express();
+  // Cloud Run (and most hosts) sit behind one proxy hop; this makes req.ip the
+  // real client address so the rate limiter counts per visitor.
+  app.set('trust proxy', envInt('TRUST_PROXY_HOPS', 1));
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -85,11 +64,11 @@ async function startServer() {
     res.json({ ok: true, apiKeyConfigured: configured });
   });
 
-  app.post('/api/tts/generate', async (req: Request, res: Response) => {
+  app.post('/api/tts/generate', ttsLimiter.middleware, async (req: Request, res: Response) => {
     try {
-      const { script, settings: rawSettings } = req.body as {
-        script?: string;
-        settings?: Partial<StudioSettings>;
+      const { script, settings: rawSettings } = (req.body ?? {}) as {
+        script?: unknown;
+        settings?: unknown;
       };
 
       if (typeof script !== 'string' || !script.trim()) {
@@ -100,7 +79,7 @@ async function startServer() {
         return;
       }
 
-      if (script.length > 3500) {
+      if (script.length > MAX_SCRIPT_CHARS) {
         res.status(400).json({
           error: 'Script exceeds the 3,500-character studio take limit.',
           code: 'SCRIPT_TOO_LONG',
@@ -152,10 +131,9 @@ async function startServer() {
         (p) => p.inlineData?.data
       )?.inlineData;
 
-      const base64Audio = inlinePart?.data;
-      const mimeType = inlinePart?.mimeType || 'audio/wav';
+      const rawBase64 = inlinePart?.data;
 
-      if (!base64Audio) {
+      if (!rawBase64) {
         res.status(502).json({
           error: 'The speech model did not return an audio waveform. Please try again.',
           code: 'EMPTY_AUDIO_RESPONSE',
@@ -163,7 +141,11 @@ async function startServer() {
         return;
       }
 
-      const wavBytes = new Uint8Array(Buffer.from(base64Audio, 'base64'));
+      const { bytes: wavBytes, mimeType } = ensureWav(
+        new Uint8Array(Buffer.from(rawBase64, 'base64')),
+        inlinePart?.mimeType ?? ''
+      );
+      const base64Audio = Buffer.from(wavBytes).toString('base64');
       const { peaks, durationSeconds, sampleRate } = extractWavPeaks(wavBytes, 56);
 
       res.json({

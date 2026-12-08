@@ -65,6 +65,8 @@ export interface Translations {
     readyTitle: string;
     readyDesc: string;
     errorTitle: string;
+    rateLimited: string;
+    dailyLimit: string;
     synthesizingMsg: string;
     pcmBadge: string;
     playAria: string;
@@ -154,6 +156,7 @@ export interface Translations {
     emptyTitle: string;
     emptyDesc: string;
     noMatches: string;
+    storageWarning: string;
   };
 }
 
@@ -223,6 +226,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       readyDesc:
         'Click Generate Voiceover above to synthesize your Sudanese Arabic script into a studio-quality WAV recording.',
       errorTitle: 'Voice generation failed',
+      rateLimited: 'Too many takes in a short time. Wait a minute, then try again.',
+      dailyLimit: "Today's generation limit has been reached. Try again tomorrow.",
       synthesizingMsg: 'Synthesizing Sudanese studio vocal performance...',
       pcmBadge: '24kHz PCM',
       playAria: 'Play studio audio',
@@ -359,6 +364,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       emptyDesc:
         'Generate your first Sudanese Arabic voiceover in the Studio to see saved takes here.',
       noMatches: 'No takes match your search filter.',
+      storageWarning:
+        'Takes could not be saved in this browser (private mode or storage full). New takes will be lost when you reload; download the ones you want to keep.',
     },
   },
   ar: {
@@ -426,6 +433,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       readyDesc:
         'اضغط على توليد الصوت في الأعلى لتحويل النص السوداني إلى تسجيل استوديو نقي بصيغة WAV.',
       errorTitle: 'تعذر توليد الصوت',
+      rateLimited: 'طلبات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.',
+      dailyLimit: 'تم بلوغ حد التوليد لهذا اليوم. حاول مرة أخرى غداً.',
       synthesizingMsg: 'جاري توليد الأداء الصوتي باللهجة السودانية...',
       pcmBadge: '24kHz PCM',
       playAria: 'تشغيل الصوت',
@@ -561,6 +570,8 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       emptyDesc:
         'قم بتوليد أول مقطع صوتي باللهجة السودانية في الاستوديو ليظهر هنا.',
       noMatches: 'لا توجد تسجيلات مطابقة لنتيجة البحث.',
+      storageWarning:
+        'تعذّر حفظ التسجيلات في هذا المتصفح (وضع التصفح الخاص أو امتلاء التخزين). ستضيع التسجيلات الجديدة عند تحديث الصفحة، فنزّل ما تريد الاحتفاظ به.',
     },
   },
 };
