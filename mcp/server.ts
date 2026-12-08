@@ -53,7 +53,7 @@ const server = new McpServer(
     instructions:
       'Jamal Voice Studio turns Arabic (and mixed Arabic/English) text into natural studio narration with Gemini voices. ' +
       'Use generate_speech to write a WAV or MP3 file (optionally with an SRT subtitle file). ' +
-      'The default voice is the studio main voice: Fenrir reading Modern Standard Arabic at 0.9x as a calm, warm narrator, ' +
+      'The default voice is Jamal, the studio\'s official voice, reading Modern Standard Arabic at 0.9x as a calm, warm narrator, ' +
       'which suits Sudanese school curriculum content. Use dialect "sudanese-khartoum" for colloquial Sudanese content, ads and podcasts. ' +
       'For two-person dialogues set dialogue true and write every line as "Name: text" (max 2 speakers). ' +
       'Free Gemini keys allow only a few requests per minute: long texts take a while because the job waits out quota limits automatically. ' +
@@ -101,7 +101,7 @@ server.registerTool(
       output_path: z
         .string()
         .describe('Absolute path of the audio file to write, ending in .mp3 or .wav. Parent folders are created.'),
-      voice: z.enum(VOICE_NAMES).optional().describe('Voice (first speaker in dialogue). Default Fenrir.'),
+      voice: z.enum(VOICE_NAMES).optional().describe('Voice (first speaker in dialogue). Default Jamal, the official studio voice.'),
       second_voice: z.enum(VOICE_NAMES).optional().describe('Second speaker voice in dialogue mode. Default Kore.'),
       dialect: z.enum(DIALECT_MODES).optional().describe('Default msa-standard (textbook Arabic). Use sudanese-khartoum for colloquial content.'),
       persona: z.enum(PERSONA_PRESETS).optional().describe('Default documentary-warm.'),

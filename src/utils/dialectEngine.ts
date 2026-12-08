@@ -1,5 +1,16 @@
 // Allowed values, shared by the client and the server-side validator.
-export const VOICE_NAMES = ['Fenrir', 'Charon', 'Puck', 'Kore', 'Zephyr'] as const;
+export const VOICE_NAMES = ['Jamal', 'Fenrir', 'Charon', 'Puck', 'Kore', 'Zephyr'] as const;
+
+/** The studio's official voice. */
+export const OFFICIAL_VOICE = 'Jamal';
+
+/**
+ * Gemini prebuilt voice behind each studio voice. "Jamal" is the official
+ * studio voice, built on Gemini's Fenrir; the rest are Gemini voices as is.
+ */
+export function geminiVoiceName(voice: string): string {
+  return voice === OFFICIAL_VOICE ? 'Fenrir' : voice;
+}
 export const TTS_MODEL_IDS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
 export const DIALECT_MODES = ['sudanese-khartoum', 'msa-standard', 'bilingual-mix'] as const;
 export const PERSONA_PRESETS = [
@@ -236,11 +247,11 @@ export const DEFAULT_LEXICON: LexiconEntry[] = [
 ];
 
 /**
- * The studio's main voice: Fenrir reading Modern Standard Arabic slowly and
+ * The studio's main voice: Jamal (official voice, Gemini Fenrir) reading Modern Standard Arabic slowly and
  * calmly as a warm narrator (chosen from the curriculum lesson trial).
  */
 export const DEFAULT_VOICE_PROFILE = {
-  voiceName: 'Fenrir',
+  voiceName: 'Jamal',
   dialect: 'msa-standard',
   persona: 'documentary-warm',
   pacing: '0.9x',
@@ -249,7 +260,21 @@ export const DEFAULT_VOICE_PROFILE = {
 } as const satisfies Partial<StudioSettings>;
 
 /** Bump when DEFAULT_VOICE_PROFILE changes so saved settings adopt it once. */
-export const DEFAULT_VOICE_PROFILE_VERSION = 2;
+export const DEFAULT_VOICE_PROFILE_VERSION = 3;
+
+/**
+ * Brings saved settings up to the current main voice, once per version:
+ * v2 adopted the whole narrator profile, v3 renamed the main voice to Jamal.
+ * Everything else the user saved is kept.
+ */
+export function migrateVoiceProfile(
+  saved: Partial<StudioSettings>,
+  fromVersion: number
+): Partial<StudioSettings> {
+  if (fromVersion < 2) return { ...saved, ...DEFAULT_VOICE_PROFILE };
+  if (fromVersion < 3) return { ...saved, voiceName: OFFICIAL_VOICE };
+  return saved;
+}
 
 export const DEFAULT_SETTINGS: StudioSettings = {
   ...DEFAULT_VOICE_PROFILE,
@@ -315,6 +340,12 @@ export const VOICE_TALENTS: {
   profile: string;
   register: string;
 }[] = [
+  {
+    id: 'Jamal',
+    name: 'Jamal',
+    profile: 'Official studio voice · Warm, calm baritone narrator',
+    register: 'Official Voice · Curriculum & Narration',
+  },
   {
     id: 'Fenrir',
     name: 'Fenrir',

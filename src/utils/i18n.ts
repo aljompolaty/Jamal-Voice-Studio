@@ -394,6 +394,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       secondVoice: "Second speaker's voice",
     },
     voices: {
+      Jamal: {
+        profile: 'Official studio voice · Warm, calm baritone narrator',
+        register: 'Official Voice · Curriculum & Narration',
+      },
       Fenrir: {
         profile: 'Crisp Baritone · High presence',
         register: 'Tech & Lifestyle Host',
@@ -706,6 +710,10 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       secondVoice: "صوت المتحدث الثاني",
     },
     voices: {
+      Jamal: {
+        profile: 'الصوت الرسمي للاستوديو · راوٍ دافئ وهادئ',
+        register: 'الصوت الرسمي · المناهج والسرد',
+      },
       Fenrir: {
         profile: 'باريتون نقي · حضور قوي',
         register: 'مقدم تقنية ولايف ستايل',

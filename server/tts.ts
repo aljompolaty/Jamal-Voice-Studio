@@ -2,6 +2,7 @@ import {
   MAX_DIALOGUE_SPEAKERS,
   analyzeScriptForStudio,
   dialogueSpeakers,
+  geminiVoiceName,
   parseDialogue,
   voiceForSpeaker,
   type StudioSettings,
@@ -29,7 +30,7 @@ export class TtsRequestError extends Error {
 }
 
 function singleVoice(voiceName: string) {
-  return { voiceConfig: { prebuiltVoiceConfig: { voiceName } } };
+  return { voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoiceName(voiceName) } } };
 }
 
 /**
@@ -111,7 +112,7 @@ export function buildTtsRequest(
       multiSpeakerVoiceConfig: {
         speakerVoiceConfigs: order.map((name) => ({
           speaker: idOf(name),
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceForSpeaker(name, order, settings) } },
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoiceName(voiceForSpeaker(name, order, settings)) } },
         })),
       },
     },

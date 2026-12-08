@@ -17,8 +17,8 @@ import {
   SAMPLE_SCRIPTS,
   analyzeScriptForStudio,
   dialogueSpeakers,
-  DEFAULT_VOICE_PROFILE,
   DEFAULT_VOICE_PROFILE_VERSION,
+  migrateVoiceProfile,
   sanitizeDialectRules,
   parseDialogue,
   voiceForSpeaker,
@@ -63,12 +63,11 @@ function loadSavedSettings(): StudioSettings {
     // When the studio's main voice changes, saved settings adopt it once;
     // the lexicon, dialect rules and later choices are kept.
     const profileVersion = Number(localStorage.getItem(STORAGE_PROFILE_VERSION_KEY) ?? '1');
-    const profile = profileVersion < DEFAULT_VOICE_PROFILE_VERSION ? DEFAULT_VOICE_PROFILE : {};
+    const migrated = migrateVoiceProfile(parsed, profileVersion);
     localStorage.setItem(STORAGE_PROFILE_VERSION_KEY, String(DEFAULT_VOICE_PROFILE_VERSION));
     return {
       ...DEFAULT_SETTINGS,
-      ...parsed,
-      ...profile,
+      ...migrated,
       lexicon: Array.isArray(parsed.lexicon)
         ? parsed.lexicon
         : DEFAULT_SETTINGS.lexicon,

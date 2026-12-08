@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_SCRIPT,
   DEFAULT_SETTINGS,
+  geminiVoiceName,
+  migrateVoiceProfile,
   analyzeScriptForStudio,
   extractWavPeaks,
   formatTimecode,
@@ -133,10 +135,25 @@ test('normalizeColloquialNumbers leaves product codes and versions alone', () =>
   assert.equal(normalizeColloquialNumbers('نسخة 1.2.3'), 'نسخة 1.2.3');
 });
 
-test('default voice is the curriculum trial voice: Fenrir, MSA, 0.9x, warm narrator, calm', () => {
+test('default voice is Jamal, the official voice: MSA, 0.9x, warm narrator, calm', () => {
   const { voiceName, dialect, pacing, persona, energy, strictVerbatim } = DEFAULT_SETTINGS;
   assert.deepEqual(
     { voiceName, dialect, pacing, persona, energy, strictVerbatim },
-    { voiceName: 'Fenrir', dialect: 'msa-standard', pacing: '0.9x', persona: 'documentary-warm', energy: 'calm', strictVerbatim: true }
+    { voiceName: 'Jamal', dialect: 'msa-standard', pacing: '0.9x', persona: 'documentary-warm', energy: 'calm', strictVerbatim: true }
   );
+});
+
+test('Jamal is sent to Gemini as Fenrir; other voices pass through', () => {
+  assert.equal(geminiVoiceName('Jamal'), 'Fenrir');
+  assert.equal(geminiVoiceName('Kore'), 'Kore');
+});
+
+test('saved settings move to the Jamal voice once, keeping later choices', () => {
+  const old = { voiceName: 'Puck' as const, pacing: '1.15x' as const, secondVoiceName: 'Zephyr' as const };
+  const fromV1 = migrateVoiceProfile(old, 1);
+  assert.equal(fromV1.voiceName, 'Jamal');
+  assert.equal(fromV1.pacing, '0.9x');
+  const fromV2 = migrateVoiceProfile({ ...old, voiceName: 'Fenrir' }, 2);
+  assert.deepEqual(fromV2, { ...old, voiceName: 'Jamal' });
+  assert.deepEqual(migrateVoiceProfile(old, 3), old);
 });
