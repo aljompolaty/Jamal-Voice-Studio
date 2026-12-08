@@ -22,6 +22,7 @@ export interface Translations {
     rules: string;
     lexicon: string;
     takes: string;
+    project: string;
   };
   actions: {
     generate: string;
@@ -76,6 +77,22 @@ export interface Translations {
     speedGroupAria: string;
     liveSpectrum: string;
     dismissError: string;
+    exportOpen: string;
+    exportTitle: string;
+    exportFormat: string;
+    exportWavDesc: string;
+    exportMp3Desc: string;
+    exportLoudness: string;
+    exportOriginal: string;
+    exportPodcast: string;
+    exportYoutube: string;
+    exportTrim: string;
+    exportButton: string;
+    exporting: string;
+    exportCancel: string;
+    exportDone: string;
+    exportPeakLimited: string;
+    exportError: string;
   };
   sidebar: {
     title: string;
@@ -124,6 +141,13 @@ export interface Translations {
     colNotes: string;
     colActions: string;
     defaultNote: string;
+    ioTitle: string;
+    ioHint: string;
+    exportJson: string;
+    exportCsv: string;
+    importFile: string;
+    importResult: string;
+    importError: string;
   };
   rules: {
     title: string;
@@ -158,6 +182,37 @@ export interface Translations {
     noMatches: string;
     storageWarning: string;
   };
+  project: {
+    title: string;
+    subtitle: string;
+    editorLabel: string;
+    editorHint: string;
+    placeholder: string;
+    statsSegments: string;
+    statsReady: string;
+    statsChars: string;
+    statsRuntime: string;
+    generateAll: string;
+    stop: string;
+    join: string;
+    joining: string;
+    joinHint: string;
+    joined: string;
+    quotaNote: string;
+    segment: string;
+    statusPending: string;
+    statusGenerating: string;
+    statusWaiting: string;
+    statusReady: string;
+    statusError: string;
+    play: string;
+    stopPlay: string;
+    regenerate: string;
+    tooLong: string;
+    empty: string;
+    dailyStop: string;
+    takeTitlePrefix: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, Translations> = {
@@ -171,6 +226,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       rules: 'Dialect Rules',
       lexicon: 'Lexicon',
       takes: 'Takes',
+      project: "Long Project",
     },
     actions: {
       generate: 'Generate Voiceover',
@@ -237,6 +293,22 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       speedGroupAria: 'Playback speed',
       liveSpectrum: 'Live Spectrum',
       dismissError: 'Dismiss',
+      exportOpen: "Export",
+      exportTitle: "Export take",
+      exportFormat: "Format",
+      exportWavDesc: "Lossless, for further editing",
+      exportMp3Desc: "Small file, for sharing and upload",
+      exportLoudness: "Loudness",
+      exportOriginal: "Original level",
+      exportPodcast: "Podcast (−16 LUFS)",
+      exportYoutube: "YouTube & social (−14 LUFS)",
+      exportTrim: "Trim silence at start and end",
+      exportButton: "Export file",
+      exporting: "Preparing file…",
+      exportCancel: "Close",
+      exportDone: "Saved {file} · {seconds}s · level {from} → {to} LUFS",
+      exportPeakLimited: "The target level could not be fully reached without distorting this recording, so it was raised as far as was safe.",
+      exportError: "Could not export this take.",
     },
     sidebar: {
       title: 'Voice & Dialect Direction',
@@ -326,6 +398,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colNotes: 'Notes',
       colActions: 'Actions',
       defaultNote: 'Custom override',
+      ioTitle: "Import & export",
+      ioHint: "Back up your lexicon or share it with your team as JSON or CSV (opens in Excel). Importing replaces terms with the same source text and adds new ones.",
+      exportJson: "Export JSON",
+      exportCsv: "Export CSV",
+      importFile: "Import file",
+      importResult: "Imported: {added} added, {updated} updated, {skipped} skipped.",
+      importError: "Could not read this file. Use a JSON or CSV file exported from the studio.",
     },
     rules: {
       title: 'Sudanese Arabic Dialect Specification',
@@ -367,6 +446,37 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       storageWarning:
         'Takes could not be saved in this browser (private mode or storage full). New takes will be lost when you reload; download the ones you want to keep.',
     },
+    project: {
+      title: "Long-form project",
+      subtitle: "Paste a full script (video, audiobook chapter, podcast). It is split into segments, each generated on its own, then joined into one take.",
+      editorLabel: "Project script",
+      editorHint: "Leave an empty line between paragraphs. Each paragraph starts a new segment, and long ones are split at sentence ends.",
+      placeholder: "Paste or write the full script here…",
+      statsSegments: "segments",
+      statsReady: "ready",
+      statsChars: "characters",
+      statsRuntime: "≈ {minutes} min",
+      generateAll: "Generate missing segments",
+      stop: "Stop",
+      join: "Join into one take",
+      joining: "Joining…",
+      joinHint: "All segments must be ready before joining.",
+      joined: "Joined {count} segments into one take ({duration}). It is now in the player and in Takes.",
+      quotaNote: "Free Gemini keys allow about 3 requests per minute, so the studio waits automatically between segments when needed.",
+      segment: "Segment",
+      statusPending: "Not generated",
+      statusGenerating: "Generating…",
+      statusWaiting: "Waiting {seconds}s (quota)",
+      statusReady: "Ready",
+      statusError: "Failed",
+      play: "Play segment",
+      stopPlay: "Stop segment",
+      regenerate: "Regenerate this segment",
+      tooLong: "The project is over {max} characters; shorten it or split it into two projects.",
+      empty: "Add a script above to see its segments.",
+      dailyStop: "Stopped: today's generation limit was reached.",
+      takeTitlePrefix: "Project",
+    },
   },
   ar: {
     brandName: 'استوديو جمال للصوت',
@@ -378,6 +488,7 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       rules: 'قواعد اللهجة',
       lexicon: 'القاموس',
       takes: 'التسجيلات',
+      project: "مشروع طويل",
     },
     actions: {
       generate: 'توليد الصوت',
@@ -444,6 +555,22 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       speedGroupAria: 'سرعة التشغيل',
       liveSpectrum: 'الطيف الحي',
       dismissError: 'إغلاق',
+      exportOpen: "تصدير",
+      exportTitle: "تصدير التسجيل",
+      exportFormat: "الصيغة",
+      exportWavDesc: "بلا فقدان، للمونتاج لاحقاً",
+      exportMp3Desc: "ملف صغير، للمشاركة والرفع",
+      exportLoudness: "مستوى الصوت",
+      exportOriginal: "المستوى الأصلي",
+      exportPodcast: "بودكاست (−16 LUFS)",
+      exportYoutube: "يوتيوب ومنصات التواصل (−14 LUFS)",
+      exportTrim: "قص الصمت من البداية والنهاية",
+      exportButton: "تصدير الملف",
+      exporting: "جارٍ تجهيز الملف…",
+      exportCancel: "إغلاق",
+      exportDone: "حُفظ {file} · {seconds} ث · المستوى {from} ← {to} LUFS",
+      exportPeakLimited: "تعذّر بلوغ المستوى المطلوب كاملاً دون تشويه هذا التسجيل، فرُفع إلى أقصى حد آمن.",
+      exportError: "تعذّر تصدير هذا التسجيل.",
     },
     sidebar: {
       title: 'توجيه الصوت واللهجة',
@@ -532,6 +659,13 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       colNotes: 'ملاحظات',
       colActions: 'إجراءات',
       defaultNote: 'تخصيص نطق',
+      ioTitle: "الاستيراد والتصدير",
+      ioHint: "احفظ نسخة من القاموس أو شاركه مع فريقك بصيغة JSON أو CSV (يُفتح في Excel). الاستيراد يستبدل الكلمات المتطابقة ويضيف الجديدة.",
+      exportJson: "تصدير JSON",
+      exportCsv: "تصدير CSV",
+      importFile: "استيراد ملف",
+      importResult: "تم الاستيراد: أُضيف {added}، وحُدّث {updated}، وتُجوهل {skipped}.",
+      importError: "تعذّرت قراءة الملف. استعمل ملف JSON أو CSV مصدَّراً من الاستوديو.",
     },
     rules: {
       title: 'مواصفات اللهجة السودانية القياسية',
@@ -572,6 +706,37 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       noMatches: 'لا توجد تسجيلات مطابقة لنتيجة البحث.',
       storageWarning:
         'تعذّر حفظ التسجيلات في هذا المتصفح (وضع التصفح الخاص أو امتلاء التخزين). ستضيع التسجيلات الجديدة عند تحديث الصفحة، فنزّل ما تريد الاحتفاظ به.',
+    },
+    project: {
+      title: "مشروع طويل",
+      subtitle: "الصق نصاً كاملاً (فيديو، فصل كتاب صوتي، بودكاست). يُقسَّم إلى مقاطع، ويُولَّد كل مقطع وحده، ثم تُدمج في تسجيل واحد.",
+      editorLabel: "نص المشروع",
+      editorHint: "اترك سطراً فارغاً بين الفقرات. كل فقرة تبدأ مقطعاً جديداً، والفقرات الطويلة تُقسَّم عند نهايات الجمل.",
+      placeholder: "الصق النص الكامل أو اكتبه هنا…",
+      statsSegments: "مقطع",
+      statsReady: "جاهز",
+      statsChars: "حرف",
+      statsRuntime: "≈ {minutes} دقيقة",
+      generateAll: "توليد المقاطع الناقصة",
+      stop: "إيقاف",
+      join: "دمج في تسجيل واحد",
+      joining: "جارٍ الدمج…",
+      joinHint: "يجب أن تكون كل المقاطع جاهزة قبل الدمج.",
+      joined: "دُمجت المقاطع ({count}) في تسجيل واحد مدته {duration}، وهو الآن في المشغّل وفي التسجيلات.",
+      quotaNote: "مفاتيح Gemini المجانية تسمح بنحو 3 طلبات في الدقيقة، لذلك ينتظر الاستوديو تلقائياً بين المقاطع عند الحاجة.",
+      segment: "مقطع",
+      statusPending: "لم يُولَّد",
+      statusGenerating: "جارٍ التوليد…",
+      statusWaiting: "انتظار {seconds} ث (الحصة)",
+      statusReady: "جاهز",
+      statusError: "فشل",
+      play: "تشغيل المقطع",
+      stopPlay: "إيقاف المقطع",
+      regenerate: "إعادة توليد هذا المقطع",
+      tooLong: "المشروع تجاوز {max} حرف؛ اختصره أو قسّمه إلى مشروعين.",
+      empty: "أضف نصاً في الأعلى لتظهر مقاطعه.",
+      dailyStop: "توقف التوليد: تم بلوغ حد اليوم.",
+      takeTitlePrefix: "مشروع",
     },
   },
 };

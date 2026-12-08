@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Download, Play, Search, Trash2 } from 'lucide-react';
 import { formatTimecode, type SavedTake } from '../utils/dialectEngine';
-import { downloadTake } from '../utils/download';
 import type { AppLanguage, Translations } from '../utils/i18n';
 
 interface TakesHistoryViewProps {
   takes: SavedTake[];
   onLoadTake: (take: SavedTake) => void;
   onDeleteTake: (id: string) => void;
+  onExportTake: (take: SavedTake) => void;
   onGoToStudio: () => void;
   t: Translations;
   lang: AppLanguage;
@@ -17,6 +17,7 @@ export function TakesHistoryView({
   takes,
   onLoadTake,
   onDeleteTake,
+  onExportTake,
   onGoToStudio,
   t,
   lang,
@@ -38,7 +39,7 @@ export function TakesHistoryView({
     });
   }, [takes, query, voiceFilter]);
 
-  const handleDownload = downloadTake;
+  const handleDownload = onExportTake;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -150,7 +151,7 @@ export function TakesHistoryView({
                 <button
                   type="button"
                   onClick={() => handleDownload(take)}
-                  aria-label={`${t.actions.downloadWav} ${take.title}`}
+                  aria-label={`${t.player.exportOpen} ${take.title}`}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#0D1016] text-slate-300 hover:border-amber-500/40 hover:text-amber-300"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />

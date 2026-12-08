@@ -1,7 +1,7 @@
 import { Loader2, Volume2 } from 'lucide-react';
 import type { Translations } from '../utils/i18n';
 
-export type StudioTab = 'studio' | 'rules' | 'lexicon' | 'takes';
+export type StudioTab = 'studio' | 'project' | 'rules' | 'lexicon' | 'takes';
 
 interface TopBarProps {
   activeTab: StudioTab;
@@ -26,6 +26,7 @@ export function TopBar({
 }: TopBarProps) {
   const navItems: { id: StudioTab; label: string }[] = [
     { id: 'studio', label: t.nav.studio },
+    { id: 'project', label: t.nav.project },
     { id: 'rules', label: t.nav.rules },
     { id: 'lexicon', label: `${t.nav.lexicon} (${lexiconCount})` },
     { id: 'takes', label: `${t.nav.takes} (${takesCount})` },

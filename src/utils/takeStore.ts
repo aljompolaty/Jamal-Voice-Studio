@@ -7,8 +7,9 @@ import type { SavedTake } from './dialectEngine';
  */
 
 const DB_NAME = 'jamal_voice_studio';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = 'takes';
+const SEGMENT_STORE = 'segments';
 const LEGACY_LOCALSTORAGE_KEY = 'jamal_voice_studio_takes_v1';
 
 export const MAX_STORED_TAKES = 40;
@@ -28,6 +29,9 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE, { keyPath: 'id' });
       }
+      if (!db.objectStoreNames.contains(SEGMENT_STORE)) {
+        db.createObjectStore(SEGMENT_STORE, { keyPath: 'key' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('Failed to open IndexedDB.'));
@@ -38,12 +42,16 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+function run<T>(
+  mode: IDBTransactionMode,
+  fn: (store: IDBObjectStore) => IDBRequest<T> | void,
+  storeName: string = STORE
+): Promise<T | undefined> {
   return openDb().then(
     (db) =>
       new Promise<T | undefined>((resolve, reject) => {
-        const tx = db.transaction(STORE, mode);
-        const req = fn(tx.objectStore(STORE));
+        const tx = db.transaction(storeName, mode);
+        const req = fn(tx.objectStore(storeName));
         tx.oncomplete = () => resolve(req ? req.result : undefined);
         tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed.'));
         tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted.'));
@@ -98,4 +106,39 @@ export async function saveTake(take: SavedTake): Promise<string[]> {
 
 export async function deleteTake(id: string): Promise<void> {
   await run('readwrite', (s) => s.delete(id));
+}
+
+// ---------- Long-form project segments ----------
+
+/** Audio for one segment of a long project, keyed by a hash of its text + settings. */
+export interface SegmentAudio {
+  key: string;
+  audioBase64: string;
+  mimeType: string;
+  durationSeconds: number;
+  createdAt: string;
+}
+
+const MAX_STORED_SEGMENTS = 400;
+
+export async function getSegmentAudio(key: string): Promise<SegmentAudio | undefined> {
+  return run<SegmentAudio>('readonly', (s) => s.get(key) as IDBRequest<SegmentAudio>, SEGMENT_STORE);
+}
+
+export async function putSegmentAudio(record: SegmentAudio): Promise<void> {
+  await run('readwrite', (s) => s.put(record), SEGMENT_STORE);
+}
+
+/** Deletes the oldest segment audio beyond the cap, never touching `keep`. */
+export async function pruneSegmentAudio(keep: Set<string>): Promise<void> {
+  const all =
+    (await run<SegmentAudio[]>('readonly', (s) => s.getAll() as IDBRequest<SegmentAudio[]>, SEGMENT_STORE)) ?? [];
+  if (all.length <= MAX_STORED_SEGMENTS) return;
+  const removable = all
+    .filter((r) => !keep.has(r.key))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const excess = all.length - MAX_STORED_SEGMENTS;
+  for (const r of removable.slice(0, excess)) {
+    await run('readwrite', (s) => s.delete(r.key), SEGMENT_STORE);
+  }
 }

@@ -8,6 +8,7 @@ import {
   extractWavPeaks,
 } from './src/utils/dialectEngine.ts';
 import { ensureWav } from './server/audio.ts';
+import { parseRetryAfterSeconds } from './server/retryAfter.ts';
 import { createRateLimiter, envInt } from './server/rateLimit.ts';
 import { MAX_SCRIPT_CHARS, sanitizeSettings } from './server/validation.ts';
 
@@ -171,15 +172,24 @@ async function startServer() {
       if (status === 403 || rawMessage.includes('PERMISSION_DENIED') || rawMessage.includes('API_KEY_INVALID')) {
         friendlyMessage =
           'Gemini API authentication failed. Please verify GEMINI_API_KEY in Settings > Secrets.';
-      } else if (status === 429 || rawMessage.includes('RESOURCE_EXHAUSTED')) {
+      }
+
+      const isQuota = status === 429 || rawMessage.includes('RESOURCE_EXHAUSTED');
+      let retryAfterSeconds: number | undefined;
+      if (isQuota) {
         friendlyMessage =
           'Rate limit or quota reached for speech synthesis. Please wait a moment and try again.';
+        retryAfterSeconds = parseRetryAfterSeconds(rawMessage);
+        if (retryAfterSeconds !== undefined) {
+          res.setHeader('Retry-After', String(retryAfterSeconds));
+        }
       }
 
       console.error('TTS generation error:', errorObj);
       res.status(status).json({
         error: friendlyMessage,
-        code: errorObj?.code || 'TTS_GENERATION_FAILED',
+        code: isQuota ? 'UPSTREAM_RATE_LIMITED' : errorObj?.code || 'TTS_GENERATION_FAILED',
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
       });
     }
   });

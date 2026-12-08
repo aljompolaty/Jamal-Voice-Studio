@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Languages, Mic, RotateCcw } from 'lucide-react';
 import { DialectRulesView } from './components/DialectRulesView';
+import { localizeTtsError, requestSpeech } from './utils/ttsClient';
+import { ExportDialog } from './components/ExportDialog';
+import { ProjectView } from './components/ProjectView';
 import { LexiconView } from './components/LexiconView';
 import { MasterAudioDock } from './components/MasterAudioDock';
 import { StudioSidebar } from './components/StudioSidebar';
@@ -77,6 +80,7 @@ export default function App() {
   const [takes, setTakes] = useState<SavedTake[]>([]);
   const [activeTakeId, setActiveTakeId] = useState<string | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
+  const [exportingTake, setExportingTake] = useState<SavedTake | null>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
@@ -176,35 +180,7 @@ export default function App() {
     setGenerationError(null);
 
     try {
-      const response = await fetch('/api/tts/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ script, settings }),
-      });
-
-      const payload = (await response.json()) as {
-        error?: string;
-        code?: string;
-        audioBase64?: string;
-        mimeType?: string;
-        durationSeconds?: number;
-        peaks?: number[];
-        preparedText?: string;
-        model?: StudioSettings['model'];
-        voiceName?: StudioSettings['voiceName'];
-      };
-
-      if (!response.ok || !payload.audioBase64) {
-        const localized =
-          payload.code === 'RATE_LIMITED'
-            ? t.player.rateLimited
-            : payload.code === 'DAILY_LIMIT' || payload.code === 'GLOBAL_DAILY_LIMIT'
-              ? t.player.dailyLimit
-              : null;
-        throw new Error(
-          localized || payload.error || 'Unable to synthesize speech for this script.'
-        );
-      }
+      const payload = await requestSpeech(script, settings);
 
       const newTake: SavedTake = {
         id: `take-${Date.now()}`,
@@ -222,23 +198,26 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
 
-      setTakes((prev) => [newTake, ...prev].slice(0, MAX_STORED_TAKES));
-      setActiveTakeId(newTake.id);
-      saveTake(newTake)
-        .then((removed) => {
-          setStorageFailed(false);
-          if (removed.length > 0) {
-            setTakes((prev) => prev.filter((item) => !removed.includes(item.id)));
-          }
-        })
-        .catch(() => setStorageFailed(true));
+      addTake(newTake);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : 'Unexpected studio synthesis error.';
-      setGenerationError(message);
+      setGenerationError(localizeTtsError(err, t));
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  /** Adds a take to history, makes it the active one, and persists it. */
+  const addTake = (newTake: SavedTake) => {
+    setTakes((prev) => [newTake, ...prev].slice(0, MAX_STORED_TAKES));
+    setActiveTakeId(newTake.id);
+    saveTake(newTake)
+      .then((removed) => {
+        setStorageFailed(false);
+        if (removed.length > 0) {
+          setTakes((prev) => prev.filter((item) => !removed.includes(item.id)));
+        }
+      })
+      .catch(() => setStorageFailed(true));
   };
 
   const handleLexiconChange = (nextLexicon: LexiconEntry[]) => {
@@ -557,6 +536,17 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'project' && (
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <ProjectView settings={settings} onTakeCreated={addTake} t={t} />
+            </div>
+            <div className="lg:col-span-4">
+              <StudioSidebar settings={settings} onChange={setSettings} t={t} />
+            </div>
+          </div>
+        )}
+
         {activeTab === 'rules' && (
           <DialectRulesView onLoadExample={handleLoadScriptInStudio} t={t} />
         )}
@@ -575,6 +565,7 @@ export default function App() {
             takes={takes}
             onLoadTake={handleLoadTake}
             onDeleteTake={handleDeleteTake}
+            onExportTake={setExportingTake}
             onGoToStudio={() => setActiveTab('studio')}
             t={t}
             lang={lang}
@@ -589,9 +580,14 @@ export default function App() {
         error={generationError}
         onRetry={handleGenerate}
         onDismissError={() => setGenerationError(null)}
+        onExport={setExportingTake}
         estimatedSeconds={analysis.estimatedSeconds}
         t={t}
       />
+
+      {exportingTake && (
+        <ExportDialog take={exportingTake} onClose={() => setExportingTake(null)} t={t} />
+      )}
     </div>
   );
 }

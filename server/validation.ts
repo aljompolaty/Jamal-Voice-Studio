@@ -6,13 +6,16 @@ import {
   PERSONA_PRESETS,
   TTS_MODEL_IDS,
   VOICE_NAMES,
-  type LexiconEntry,
   type StudioSettings,
 } from '../src/utils/dialectEngine.ts';
+import {
+  MAX_LEXICON_ENTRIES,
+  MAX_LEXICON_FIELD_CHARS,
+  sanitizeLexicon,
+} from '../src/utils/lexiconIO.ts';
 
 export const MAX_SCRIPT_CHARS = 3500;
-export const MAX_LEXICON_ENTRIES = 100;
-export const MAX_LEXICON_FIELD_CHARS = 120;
+export { MAX_LEXICON_ENTRIES, MAX_LEXICON_FIELD_CHARS, sanitizeLexicon };
 
 function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -22,36 +25,6 @@ function pick<T extends string>(allowed: readonly T[], value: unknown, fallback:
 
 function pickBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
-}
-
-function cleanField(value: unknown): string {
-  return typeof value === 'string' ? value.trim().slice(0, MAX_LEXICON_FIELD_CHARS) : '';
-}
-
-/**
- * Keeps only well-formed lexicon entries (string source + pronunciation),
- * trims and caps each field, and caps the list length so a client cannot
- * crash the server or bloat the style prompt.
- */
-export function sanitizeLexicon(raw: unknown): LexiconEntry[] {
-  if (!Array.isArray(raw)) return DEFAULT_SETTINGS.lexicon;
-  const out: LexiconEntry[] = [];
-  for (const item of raw) {
-    if (out.length >= MAX_LEXICON_ENTRIES) break;
-    if (!item || typeof item !== 'object') continue;
-    const entry = item as Record<string, unknown>;
-    const source = cleanField(entry.source);
-    const pronunciation = cleanField(entry.pronunciation);
-    if (!source || !pronunciation) continue;
-    out.push({
-      id: typeof entry.id === 'string' ? entry.id.slice(0, 64) : `lex-${out.length}`,
-      source,
-      pronunciation,
-      enabled: entry.enabled !== false,
-      notes: cleanField(entry.notes) || undefined,
-    });
-  }
-  return out;
 }
 
 export function sanitizeSettings(raw: unknown): StudioSettings {
